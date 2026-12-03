@@ -775,6 +775,22 @@ export default function LandingPage() {
           
         </div>
       </footer>
+
+      {/* BOTÃO FLUTUANTE PERMANENTE: DEMONSTRAÇÃO GRATUITA PERSONALIZADA */}
+      <Link
+        href="/demonstracao"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 group flex items-center space-x-2.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-500 text-white px-4 py-3 sm:px-5 sm:py-3.5 rounded-full shadow-2xl shadow-teal-900/50 border border-white/25 transition-all duration-300 hover:scale-105"
+      >
+        <span className="relative flex h-2.5 w-2.5 shrink-0">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+        </span>
+        <Sparkles className="w-4 h-4 shrink-0" />
+        <span className="font-bold text-xs sm:text-sm tracking-tight leading-tight">
+          Faça uma demonstração gratuita personalizada
+        </span>
+        <ArrowRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+      </Link>
     </div>
   );
 }
