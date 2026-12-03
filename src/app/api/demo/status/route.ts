@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       await supabase.from('demo_sessoes').update({ status: 'expired' }).eq('id', session.id);
     }
 
-    const links = buildDemoWhatsappLinks();
+    const links = buildDemoWhatsappLinks(session.nome_clinica, session.id);
 
     return NextResponse.json(
       {

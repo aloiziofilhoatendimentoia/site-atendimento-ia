@@ -59,7 +59,11 @@ export function isVipDemoPhone(raw: string): boolean {
   });
 }
 
-export function buildDemoWhatsappLinks(message: string = DEMO_INITIAL_MESSAGE) {
+export function buildDemoWhatsappLinks(nomeClinica?: string, sessionId?: number | string) {
+  const message =
+    nomeClinica && sessionId
+      ? `Olá! Quero saber informações sobre a clínica ${nomeClinica.trim()}. (Código #${sessionId})`
+      : DEMO_INITIAL_MESSAGE;
   const encoded = encodeURIComponent(message);
   return {
     whatsappAppUrl: `https://api.whatsapp.com/send?phone=${DEMO_WHATSAPP_NUMBER}&text=${encoded}`,

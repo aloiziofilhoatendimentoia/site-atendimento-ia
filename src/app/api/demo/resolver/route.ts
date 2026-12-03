@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/clinic-lifecycle';
-import { DEMO_MAX_MESSAGES, getBrPhoneVariants } from '@/lib/demo-presets';
+import { DEMO_MAX_MESSAGES, getBrPhoneVariants, isVipDemoPhone, normalizeBrPhone } from '@/lib/demo-presets';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +16,9 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const patientPhone = String(body.patientPhone || '').replace(/@s\.whatsapp\.net$/i, '').trim();
+    const messageText = String(body.messageText || '');
     const phoneVariants = getBrPhoneVariants(patientPhone);
+    const normalizedSender = normalizeBrPhone(patientPhone);
 
     if (phoneVariants.length === 0) {
       return NextResponse.json(
@@ -33,6 +35,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Supabase indisponível.' }, { status: 500 });
     }
 
+    // 1. Buscar sessão mais recente pelo telefone real que enviou a mensagem
     const { data: sessions, error } = await supabase
       .from(TABLE_DEMO)
       .select('*')
@@ -45,7 +48,68 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Erro ao consultar sessão demo.' }, { status: 500 });
     }
 
-    const latest = sessions && sessions.length > 0 ? sessions[0] : null;
+    let latest = sessions && sessions.length > 0 ? sessions[0] : null;
+    const now = Date.now();
+
+    // 2. Vínculo inteligente via "(Código #ID)" na frase inicial (resolve celulares com 2 WhatsApps ou erro de digitação!)
+    //    Só permite reivindicar sessão recém-criada, ativa e com 0 mensagens usadas (ingresso único),
+    //    e ainda respeita a trava de 24h do WhatsApp real que enviou a mensagem!
+    const codeMatch = messageText.match(/\(?c[oó]digo\s*#\s*(\d+)\)?/i);
+    if (codeMatch && codeMatch[1]) {
+      const codeSessionId = Number(codeMatch[1]);
+      if (Number.isFinite(codeSessionId) && codeSessionId > 0) {
+        const { data: codeSession } = await supabase
+          .from(TABLE_DEMO)
+          .select('*')
+          .eq('id', codeSessionId)
+          .maybeSingle();
+
+        const codeStillActive =
+          codeSession &&
+          codeSession.status === 'active' &&
+          now < new Date(codeSession.expires_at).getTime() &&
+          Number(codeSession.mensagens_enviadas || 0) === 0;
+
+        if (codeStillActive) {
+          const senderIsVip = isVipDemoPhone(normalizedSender) || isVipDemoPhone(codeSession.whatsapp_lead);
+
+          // Impedir burla da trava de 24h caso o WhatsApp real que enviou já esteja em cooldown
+          const senderInCooldown =
+            !senderIsVip &&
+            latest &&
+            latest.id !== codeSession.id &&
+            (latest.status !== 'active' || now >= new Date(latest.expires_at).getTime()) &&
+            now < new Date(latest.cooldown_until).getTime();
+
+          if (!senderInCooldown) {
+            // Vincular a sessão ao número real que enviou a mensagem
+            let updatedJson =
+              typeof codeSession.dados_demo_json === 'string'
+                ? JSON.parse(codeSession.dados_demo_json)
+                : { ...(codeSession.dados_demo_json || {}) };
+            updatedJson.demo_whatsapp_lead = normalizedSender;
+            if (updatedJson.integracoes) {
+              updatedJson.integracoes.whatsappHumano = normalizedSender;
+              updatedJson.integracoes.whatsappReceberAgendamento = normalizedSender;
+            }
+
+            await supabase
+              .from(TABLE_DEMO)
+              .update({
+                whatsapp_lead: normalizedSender,
+                dados_demo_json: updatedJson
+              })
+              .eq('id', codeSession.id);
+
+            latest = {
+              ...codeSession,
+              whatsapp_lead: normalizedSender,
+              dados_demo_json: updatedJson
+            };
+          }
+        }
+      }
+    }
 
     if (!latest) {
       return NextResponse.json(
@@ -59,7 +123,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const now = Date.now();
     const expiresMs = new Date(latest.expires_at).getTime();
     const msgsAtual = Number(latest.mensagens_enviadas || 0);
     const isExpired = latest.status !== 'active' || now >= expiresMs || msgsAtual >= DEMO_MAX_MESSAGES;

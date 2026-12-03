@@ -105,7 +105,7 @@ export async function POST(req: Request) {
 
       // Se já existe uma demonstração ativa dentro dos 15 minutos, retoma ela sem burlar o tempo
       if (latest.status === 'active' && now < expiresAt && !reachedMsgLimit) {
-        const links = buildDemoWhatsappLinks();
+        const links = buildDemoWhatsappLinks(latest.nome_clinica, latest.id);
         return NextResponse.json(
           {
             success: true,
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
     const jsonWithId = { ...demoClinicJson, demo_session_id: inserted.id };
     await supabase.from(TABLE_DEMO).update({ dados_demo_json: jsonWithId }).eq('id', inserted.id);
 
-    const links = buildDemoWhatsappLinks();
+    const links = buildDemoWhatsappLinks(inserted.nome_clinica, inserted.id);
 
     return NextResponse.json(
       {
