@@ -112,7 +112,7 @@ export const DEMO_AREA_PRESETS: Record<TipoClinicaDemo, DemoAreaPreset> = {
     ],
     instrucoesPadrao:
       'Chegar com 15 minutos de antecedência. Trazer documento oficial com foto e carteirinha do convênio (se aplicável).',
-    enderecoFicticio: 'Av. Central, 1200, Sala 405 — Centro (Endereço fictício de demonstração)'
+    enderecoFicticio: 'BR-232, s/n, Curado I - Jaboatão dos Guararapes/PE (Endereço fictício de demonstração)'
   },
   odontologica: {
     id: 'odontologica',
@@ -140,7 +140,7 @@ export const DEMO_AREA_PRESETS: Record<TipoClinicaDemo, DemoAreaPreset> = {
     ],
     instrucoesPadrao:
       'Chegar com 15 minutos de antecedência. Trazer documento com foto e carteirinha do plano odontológico (se aplicável).',
-    enderecoFicticio: 'Rua das Flores, 450, 2º Andar — Boa Vista (Endereço fictício de demonstração)'
+    enderecoFicticio: 'BR-232, s/n, Curado I - Jaboatão dos Guararapes/PE (Endereço fictício de demonstração)'
   },
   estetica: {
     id: 'estetica',
@@ -166,7 +166,7 @@ export const DEMO_AREA_PRESETS: Record<TipoClinicaDemo, DemoAreaPreset> = {
     ],
     instrucoesPadrao:
       'Atendimento particular com parcelamento em até 6x sem juros. Chegar 10 minutos antes para ficha de avaliação.',
-    enderecoFicticio: 'Av. Paulista, 850, Conj. 91 — Jardim (Endereço fictício de demonstração)'
+    enderecoFicticio: 'BR-232, s/n, Curado I - Jaboatão dos Guararapes/PE (Endereço fictício de demonstração)'
   },
   outras: {
     id: 'outras',
@@ -192,7 +192,7 @@ export const DEMO_AREA_PRESETS: Record<TipoClinicaDemo, DemoAreaPreset> = {
     ],
     instrucoesPadrao:
       'Chegar com 10 minutos de antecedência. Em caso de remarcação, avisar com pelo menos 24h de antecedência.',
-    enderecoFicticio: 'Rua da Saúde, 310, Sala 102 — Centro (Endereço fictício de demonstração)'
+    enderecoFicticio: 'BR-232, s/n, Curado I - Jaboatão dos Guararapes/PE (Endereço fictício de demonstração)'
   }
 };
 
