@@ -121,11 +121,17 @@ export default function DemonstracaoPage() {
   useEffect(() => {
     if (!activeSession) return;
 
+    let triggeredExpirySync = false;
+
     const updateTimer = () => {
       const diff = Math.floor((new Date(activeSession.expiresAt).getTime() - Date.now()) / 1000);
       if (diff <= 0) {
         setRemainingSeconds(0);
         setIsExpired(true);
+        if (!triggeredExpirySync) {
+          triggeredExpirySync = true;
+          fetch(`/api/demo/status?session_id=${encodeURIComponent(String(activeSession.sessionId))}`).catch(() => {});
+        }
       } else {
         setRemainingSeconds(diff);
       }

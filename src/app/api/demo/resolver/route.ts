@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/clinic-lifecycle';
 import { DEMO_MAX_MESSAGES, getBrPhoneVariants, isVipDemoPhone, normalizeBrPhone } from '@/lib/demo-presets';
+import { buildDemoExpiryMessage, claimDemoExpiryNotification } from '@/lib/demo-expiry';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,15 +129,7 @@ export async function POST(req: Request) {
     const isExpired = latest.status !== 'active' || now >= expiresMs || msgsAtual >= DEMO_MAX_MESSAGES;
 
     if (isExpired) {
-      const shouldNotify = !latest.expiry_notified;
-
-      await supabase
-        .from(TABLE_DEMO)
-        .update({
-          status: latest.status === 'replaced' ? 'replaced' : 'expired',
-          expiry_notified: true
-        })
-        .eq('id', latest.id);
+      const shouldNotify = await claimDemoExpiryNotification(supabase, latest.id, latest.status);
 
       return NextResponse.json(
         {
@@ -146,7 +139,7 @@ export async function POST(req: Request) {
           nome_secretaria: latest.nome_secretaria,
           should_reply_system: shouldNotify,
           system_message: shouldNotify
-            ? `⏳ *Sua demonstração gratuita personalizada da ${latest.nome_clinica} chegou ao fim!*\n\nGostou de ver a *${latest.nome_secretaria}* atendendo seus pacientes 24 horas por dia, realizando agendamentos no Google Agenda e enviando resumos automáticos para sua recepção? 😊\n\n🚀 *Clique abaixo para contratar e ativar na sua clínica hoje mesmo:*\nhttps://atendimentoiaclinicas.tech/pagamento\n\nSe preferir tirar alguma dúvida com nossa equipe comercial, fale com a Giovanna no WhatsApp: (81) 99546-2240.`
+            ? buildDemoExpiryMessage(latest.nome_clinica, latest.nome_secretaria)
             : ''
         },
         { status: 200 }
@@ -154,8 +147,17 @@ export async function POST(req: Request) {
     }
 
     // Sessão ativa! Incrementar contador de interações
+    // Se esta for a 20ª (última) mensagem permitida, antecipa expires_at para daqui a 25 segundos,
+    // dando tempo da IA responder a 20ª pergunta e logo em seguida o motor proativo disparar o encerramento!
     const nextCount = msgsAtual + 1;
-    await supabase.from(TABLE_DEMO).update({ mensagens_enviadas: nextCount }).eq('id', latest.id);
+    const updatePayload: Record<string, any> = { mensagens_enviadas: nextCount };
+    if (nextCount >= DEMO_MAX_MESSAGES) {
+      const soonExpiry = new Date(Date.now() + 25 * 1000);
+      if (soonExpiry.getTime() < expiresMs) {
+        updatePayload.expires_at = soonExpiry.toISOString();
+      }
+    }
+    await supabase.from(TABLE_DEMO).update(updatePayload).eq('id', latest.id);
 
     const dadosJsonStr =
       typeof latest.dados_demo_json === 'string'
