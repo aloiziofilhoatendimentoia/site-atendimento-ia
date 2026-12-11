@@ -112,35 +112,70 @@ export async function POST(req: Request) {
       }
     }
 
+    const WELCOME_DEMO_INVITE =
+      'Olá! 😊 Este é o canal de *Demonstração Gratuita Personalizada* da *Atendimento IA Clínicas*.\n\nPara testar a secretária IA atendendo com o nome, os profissionais e as informações da *sua clínica* durante 15 minutos, configure rapidinho aqui (leva menos de 30 segundos):\n\n👉 https://atendimentoiaclinicas.tech/demonstracao';
+
     if (!latest) {
       return NextResponse.json(
         {
           demo_status: 'not_found',
           should_reply_system: true,
-          system_message:
-            'Olá! 😊 Este é o canal de *Demonstração Gratuita Personalizada* da *Atendimento IA Clínicas*.\n\nPara testar a secretária IA atendendo com o nome, os profissionais e as informações da *sua clínica* durante 15 minutos, configure rapidinho aqui (leva menos de 30 segundos):\n\n👉 https://atendimentoiaclinicas.tech/demonstracao'
+          system_message: WELCOME_DEMO_INVITE
         },
         { status: 200 }
       );
     }
 
     const expiresMs = new Date(latest.expires_at).getTime();
+    const cooldownMs = new Date(latest.cooldown_until).getTime();
     const msgsAtual = Number(latest.mensagens_enviadas || 0);
     const isExpired = latest.status !== 'active' || now >= expiresMs || msgsAtual >= DEMO_MAX_MESSAGES;
 
     if (isExpired) {
-      const shouldNotify = await claimDemoExpiryNotification(supabase, latest.id, latest.status);
+      const firstTimeExpiry = await claimDemoExpiryNotification(supabase, latest.id, latest.status);
 
+      if (firstTimeExpiry) {
+        return NextResponse.json(
+          {
+            demo_status: 'expired',
+            session_id: latest.id,
+            nome_clinica: latest.nome_clinica,
+            nome_secretaria: latest.nome_secretaria,
+            should_reply_system: true,
+            system_message: buildDemoExpiryMessage(latest.nome_clinica, latest.nome_secretaria)
+          },
+          { status: 200 }
+        );
+      }
+
+      // A mensagem final de encerramento já havia sido enviada antes, e a pessoa voltou a mandar mensagem no WhatsApp:
+      const senderIsVip = isVipDemoPhone(normalizedSender);
+      const stillInCooldown = !senderIsVip && Number.isFinite(cooldownMs) && now < cooldownMs;
+
+      if (stillInCooldown) {
+        const remainingHours = Math.max(1, Math.ceil((cooldownMs - now) / (1000 * 60 * 60)));
+        return NextResponse.json(
+          {
+            demo_status: 'cooldown_24h',
+            session_id: latest.id,
+            nome_clinica: latest.nome_clinica,
+            nome_secretaria: latest.nome_secretaria,
+            should_reply_system: true,
+            system_message: `Olá! 😊 Você já utilizou sua demonstração gratuita de 15 minutos recentemente.\n\nUma nova demonstração com este mesmo número de WhatsApp só fica liberada *após 24 horas do término da primeira* (disponível em aproximadamente *${remainingHours}h*).\n\n👉 Guarde o link para fazer uma nova demonstração depois:\nhttps://atendimentoiaclinicas.tech/demonstracao\n\nSe já aprovou e quiser contratar agora, acesse https://atendimentoiaclinicas.tech/pagamento ou fale com a Giovanna no (81) 99546-2240.`
+          },
+          { status: 200 }
+        );
+      }
+
+      // Já passaram mais de 24 horas (ou é VIP): envia a mesma mensagem de boas-vindas com o link de demonstração!
       return NextResponse.json(
         {
-          demo_status: 'expired',
+          demo_status: 'ready_for_new_demo',
           session_id: latest.id,
           nome_clinica: latest.nome_clinica,
           nome_secretaria: latest.nome_secretaria,
-          should_reply_system: shouldNotify,
-          system_message: shouldNotify
-            ? buildDemoExpiryMessage(latest.nome_clinica, latest.nome_secretaria)
-            : ''
+          should_reply_system: true,
+          system_message: WELCOME_DEMO_INVITE
         },
         { status: 200 }
       );
