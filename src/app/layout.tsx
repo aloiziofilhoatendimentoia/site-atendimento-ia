@@ -29,6 +29,9 @@ export const metadata: Metadata = {
     ],
     shortcut: "/favicon.png",
   },
+  other: {
+    "facebook-domain-verification": "4nrmmlriemxiopwzgtxdyguebxfbdf",
+  },
 };
 
 export default function RootLayout({
