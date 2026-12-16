@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import BotMasterConnection from '@/components/BotMasterConnection';
+import MetaCloudAdminPanel from '@/components/MetaCloudAdminPanel';
 
 interface Clinica {
   id: string;
@@ -130,7 +131,7 @@ function formatDateTimePt(iso: string) {
 
 export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'clinicas' | 'demos'>('clinicas');
+  const [activeTab, setActiveTab] = useState<'clinicas' | 'demos' | 'meta'>('clinicas');
   const [clinicas, setClinicas] = useState<Clinica[]>([]);
   const [demos, setDemos] = useState<DemoLead[]>([]);
   const [demosLoading, setDemosLoading] = useState(false);
@@ -499,34 +500,54 @@ export default function AdminDashboardPage() {
               </button>
 
               <button
-                onClick={() => (activeTab === 'clinicas' ? loadClinicas() : loadDemos())}
-                disabled={activeTab === 'clinicas' ? loading : demosLoading}
-                className="flex items-center space-x-1.5 text-xs text-gray-300 hover:text-white bg-[#18181b] border border-[#27272a] px-3 py-2 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-                title="Atualizar dados"
+                type="button"
+                onClick={() => {
+                  setActiveTab('meta');
+                  setSearch('');
+                }}
+                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer border flex items-center space-x-2 ${
+                  activeTab === 'meta'
+                    ? 'bg-blue-600/20 text-blue-300 border-blue-500/60'
+                    : 'bg-[#0c0d0f] text-gray-400 border-[#27272a] hover:text-white'
+                }`}
               >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${
-                    (activeTab === 'clinicas' ? loading : demosLoading) ? 'animate-spin' : ''
-                  }`}
-                />
-                <span>Atualizar</span>
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp Oficial (Meta)</span>
               </button>
+
+              {activeTab !== 'meta' && (
+                <button
+                  onClick={() => (activeTab === 'clinicas' ? loadClinicas() : loadDemos())}
+                  disabled={activeTab === 'clinicas' ? loading : demosLoading}
+                  className="flex items-center space-x-1.5 text-xs text-gray-300 hover:text-white bg-[#18181b] border border-[#27272a] px-3 py-2 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                  title="Atualizar dados"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${
+                      (activeTab === 'clinicas' ? loading : demosLoading) ? 'animate-spin' : ''
+                    }`}
+                  />
+                  <span>Atualizar</span>
+                </button>
+              )}
             </div>
 
-            <div className="relative max-w-sm w-full">
-              <Search className="absolute left-3 top-3 w-4 h-4 text-gray-500" />
-              <input
-                type="text"
-                placeholder={
-                  activeTab === 'clinicas'
-                    ? 'Buscar por nome ou e-mail...'
-                    : 'Buscar por clínica, secretária ou WhatsApp...'
-                }
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="w-full bg-[#0c0d0f] border border-[#27272a] text-white text-sm rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:border-purple-500 transition-colors"
-              />
-            </div>
+            {activeTab !== 'meta' && (
+              <div className="relative max-w-sm w-full">
+                <Search className="absolute left-3 top-3 w-4 h-4 text-gray-500" />
+                <input
+                  type="text"
+                  placeholder={
+                    activeTab === 'clinicas'
+                      ? 'Buscar por nome ou e-mail...'
+                      : 'Buscar por clínica, secretária ou WhatsApp...'
+                  }
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="w-full bg-[#0c0d0f] border border-[#27272a] text-white text-sm rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:border-purple-500 transition-colors"
+                />
+              </div>
+            )}
           </div>
 
           {/* ABA 1: CLÍNICAS */}
@@ -736,6 +757,9 @@ export default function AdminDashboardPage() {
               </table>
             </div>
           )}
+
+          {/* ABA 3: WHATSAPP OFICIAL (META CLOUD API / TECH PROVIDER) */}
+          {activeTab === 'meta' && <MetaCloudAdminPanel />}
         </div>
       </main>
     </div>
