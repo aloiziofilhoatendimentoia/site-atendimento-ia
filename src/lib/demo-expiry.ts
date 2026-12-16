@@ -1,5 +1,4 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { DEMO_INSTANCE_PHONE } from '@/lib/demo-presets';
 
 const TABLE_DEMO = 'demo_sessoes';
 const RECENT_EXPIRY_WINDOW_MS = 2 * 60 * 60 * 1000; // Só dispara proativamente para sessões expiradas há no máximo 2h
@@ -9,27 +8,29 @@ export function buildDemoExpiryMessage(nomeClinica: string, nomeSecretaria: stri
 }
 
 async function sendEvolutionDemoMessage(patientPhone: string, text: string): Promise<boolean> {
-  const evoUrl = (process.env.EVOLUTION_API_URL || 'https://api-whatsapp.atendimentoiaclinicas.tech').replace(/\/$/, '');
-  const evoKey = process.env.EVOLUTION_API_KEY || 'atendimentoia_mestre_evolution_2026';
-
   const cleanNumber = String(patientPhone || '').replace(/@s\.whatsapp\.net$/i, '').replace(/\D/g, '');
   if (!cleanNumber) return false;
 
-  const res = await fetch(`${evoUrl}/message/sendText/${encodeURIComponent(DEMO_INSTANCE_PHONE)}`, {
+  const gatewayKey = process.env.EVOLUTION_API_KEY || 'atendimentoia_mestre_evolution_2026';
+  const metaGatewayUrl =
+    process.env.META_DEMO_SEND_URL || 'https://n8n.atendimentoiaclinicas.tech/webhook/meta-send-message';
+
+  // Disparo oficial via Meta Cloud API (gateway protegido no n8n — sem expor o token permanente da Meta no código)
+  const res = await fetch(metaGatewayUrl, {
     method: 'POST',
     headers: {
-      apikey: evoKey,
+      'x-demo-key': gatewayKey,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      number: cleanNumber,
+      to: cleanNumber,
       text
     })
   });
 
   if (!res.ok) {
     const errTxt = await res.text().catch(() => '');
-    console.error(`[Demo Expiry] Falha Evolution sendText (${cleanNumber}) HTTP ${res.status}:`, errTxt.slice(0, 200));
+    console.error(`[Demo Expiry] Falha Meta Cloud API gateway (${cleanNumber}) HTTP ${res.status}:`, errTxt.slice(0, 200));
     return false;
   }
 
