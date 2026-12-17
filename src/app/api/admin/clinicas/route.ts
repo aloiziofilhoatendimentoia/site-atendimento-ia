@@ -90,7 +90,7 @@ export async function GET() {
       }
 
       // Buscar WhatsApp oficial da IA
-      let telefoneIA = json.clinica?.whatsappClinica || json.suporte?.whatsapp_empresa || clinica.telefone_principal || clinica.telefone || '';
+      let telefoneIA = json.meta_whatsapp?.display_phone || json.clinica?.whatsappClinica || json.suporte?.whatsapp_empresa || clinica.telefone_principal || clinica.telefone || '';
 
       return {
         id: clinica.id,
@@ -103,13 +103,17 @@ export async function GET() {
         created_at: clinica.created_at,
         is_active: json.is_active !== false,
         is_deleted: json.is_deleted === true,
+        is_system_config: json.is_system_config === true || clinica.email === '__system_meta_channels__@internal.atendimentoiaclinicas.tech',
+        whatsapp_provider: json.meta_whatsapp?.provider === 'meta_cloud' ? 'meta_cloud' : 'evolution',
+        meta_phone_number_id: json.meta_whatsapp?.phone_number_id || null,
+        meta_coexistence: Boolean(json.meta_whatsapp?.coexistence),
         stripe_status: json.stripe_status || (json.stripe_subscription_id || json.stripe_customer_id ? 'active' : 'manual'),
         stripe_payment_method: json.stripe_payment_method || null,
         stripe_subscription_id: json.stripe_subscription_id || null,
         suspended_reason: json.suspended_reason || null,
         manual_override_suspended: json.manual_override_suspended === true
       };
-    }).filter((c: any) => !c.is_deleted);
+    }).filter((c: any) => !c.is_deleted && !c.is_system_config);
 
     return NextResponse.json({ 
       success: true, 

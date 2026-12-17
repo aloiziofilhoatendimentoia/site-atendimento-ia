@@ -1,5 +1,4 @@
 %PDF-1.4
-%‚„œ”
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
@@ -16,136 +15,169 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 6 0 obj
-<< /Length 5589 >>
+<< /Length 4591 >>
 stream
-0.05 0.58 0.53 rg
-50 806 495 4 re f
-0 0 0 rg
 BT
-/F2 15 Tf
-0.04 0.25 0.42 rg
-50 785 Td
-(TERMOS DE USO E ADES\303O - ATENDIMENTO IA CL\315NICAS) Tj
+/F2 17 Tf
+0 0.29 0.50 rg
+1 0 0 1 180 785 Tm
+(TERMOS DE USO E ADES\303O) Tj
 ET
-0.95 0.97 0.98 rg
-50 733 495 40 re f
-0.82 0.87 0.90 RG
-0.6 w
-50 733 495 40 re S
-0.12 0.16 0.22 rg
-BT /F2 9.5 Tf
-60 759 Td (ATENDIMENTO IA CL\315NICAS TECNOLOGIA LTDA - CNPJ: 70.233.704/0001-90) Tj ET
-BT /F1 8.5 Tf
-60 746 Td (Sede: Av. Paulista, 2073, Sala 2220, Bela Vista, S\343o Paulo - SP, CEP 01311-940) Tj ET
-BT /F1 8.5 Tf
-60 736 Td (Site Oficial: https://atendimentoiaclinicas.tech  |  E-mail: atendimentoia35@gmail.com  |  WhatsApp: \(81\) 99546-2240) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 715 Td (1. OBJETO DO SERVI\307O) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 701 Td (O presente instrumento rege a contrata\347\343o da plataforma tecnol\363gica Atendimento IA Cl\355nicas,) Tj ET
-BT /F1 9.5 Tf
-50 688 Td (desenvolvida e operada por ATENDIMENTO IA CL\315NICAS TECNOLOGIA LTDA \(CNPJ n\272 70.233.704/0001-90\),) Tj ET
-BT /F1 9.5 Tf
-50 675 Td (sediada na Av. Paulista, 2073, Sala 2220, Bela Vista, S\343o Paulo - SP, CEP 01311-940. O servi\347o) Tj ET
-BT /F1 9.5 Tf
-50 662 Td (consiste no licenciamento de software em nuvem \(SaaS\) com Agente de Intelig\352ncia Artificial para) Tj ET
-BT /F1 9.5 Tf
-50 649 Td (atendimento automatizado de pacientes via WhatsApp e integra\347\343o de agendamentos ao Google) Tj ET
-BT /F1 9.5 Tf
-50 636 Td (Agenda.) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 613 Td (2. DEVERES DA CL\315NICA CONTRATANTE) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 599 Td (A CL\315NICA compromete-se a fornecer informa\347\365es ver\355dicas em seu painel e manter o aparelho) Tj ET
-BT /F1 9.5 Tf
-50 586 Td (WhatsApp conectado \340 internet. Caso ocorra queda de energia, desconex\343o do aparelho ou) Tj ET
-BT /F1 9.5 Tf
-50 573 Td (desvincula\347\343o por inatividade do aplicativo WhatsApp, \351 de inteira responsabilidade da CL\315NICA) Tj ET
-BT /F1 9.5 Tf
-50 560 Td (acessar https://atendimentoiaclinicas.tech, clicar em "Acesse sua Cl\355nica" e realizar uma nova) Tj ET
-BT /F1 9.5 Tf
-50 547 Td (leitura do QR Code ou c\363digo de conex\343o para restabelecer o atendimento.) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 524 Td (3. TAXA DE ADES\303O, ASSINATURA E PAGAMENTO) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 510 Td (A contrata\347\343o compreende uma Taxa de Ades\343o/Implanta\347\343o no valor de R$ 599,00 \(paga no ato da) Tj ET
-BT /F1 9.5 Tf
-50 497 Td (contrata\347\343o via Cart\343o de Cr\351dito ou PIX\) e uma Assinatura de Manuten\347\343o Mensal recorrente de R$) Tj ET
-BT /F1 9.5 Tf
-50 484 Td (397,00/m\352s, cobrada a partir do m\352s subsequente, processada integralmente pela plataforma) Tj ET
-BT /F1 9.5 Tf
-50 471 Td (Stripe. A continuidade do servi\347o est\341 condicionada \340 regularidade dos pagamentos. Em caso de) Tj ET
-BT /F1 9.5 Tf
-50 458 Td (inadimpl\352ncia ou falha na cobran\347a, o acesso ao painel e a conex\343o do WhatsApp poder\343o ser) Tj ET
-BT /F1 9.5 Tf
-50 445 Td (suspensos automaticamente at\351 a regulariza\347\343o.) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 422 Td (4. LIMITA\307\303O DE RESPONSABILIDADE E DIRETRIZES \311TICAS) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 408 Td (A Atendimento IA Cl\355nicas Tecnologia Ltda atua exclusivamente como fornecedora de software de) Tj ET
-BT /F1 9.5 Tf
-50 395 Td (automa\347\343o de recep\347\343o e agendamento, n\343o realizando atos m\351dicos, odontol\363gicos, diagn\363sticos,) Tj ET
-BT /F1 9.5 Tf
-50 382 Td (prescri\347\365es ou interpreta\347\343o de exames. A contratada n\343o se responsabiliza por instabilidades em) Tj ET
-BT /F1 9.5 Tf
-50 369 Td (plataformas de terceiros \(tais como WhatsApp/Meta, Google Agenda ou operadoras de telefonia\) nem) Tj ET
-BT /F1 9.5 Tf
-50 356 Td (por bloqueios decorrentes de disparos em massa \(spam\) ou uso indevido do chip pela CL\315NICA.) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 333 Td (5. PROTE\307\303O DE DADOS \(LGPD\)) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 319 Td (Para fins da Lei Geral de Prote\347\343o de Dados \(Lei n\272 13.709/2018\), a CL\315NICA figura como) Tj ET
-BT /F1 9.5 Tf
-50 306 Td (Controladora dos dados de seus pacientes e a Atendimento IA Cl\355nicas Tecnologia Ltda atua) Tj ET
-BT /F1 9.5 Tf
-50 293 Td (estritamente como Operadora da tecnologia. A CL\315NICA declara possuir as bases legais adequadas) Tj ET
-BT /F1 9.5 Tf
-50 280 Td (para o tratamento dos dados inseridos e processados no atendimento via WhatsApp e Google Agenda.) Tj ET
-0.04 0.29 0.50 rg
-BT /F2 10.5 Tf
-50 257 Td (6. PRAZO, CANCELAMENTO E ACEITE ELETR\324NICO) Tj ET
-0.15 0.18 0.22 rg
-BT /F1 9.5 Tf
-50 243 Td (Este contrato vigora por prazo indeterminado, sem multa de fidelidade. A CL\315NICA poder\341) Tj ET
-BT /F1 9.5 Tf
-50 230 Td (solicitar o cancelamento da assinatura a qualquer momento junto ao suporte oficial,) Tj ET
-BT /F1 9.5 Tf
-50 217 Td (interrompendo as cobran\347as futuras e mantendo o acesso at\351 o t\351rmino do ciclo j\341 pago. Ao marcar) Tj ET
-BT /F1 9.5 Tf
-50 204 Td (a op\347\343o "Li e concordo com os Termos de Uso" e concluir o pagamento na Stripe, a CL\315NICA declara) Tj ET
-BT /F1 9.5 Tf
-50 191 Td (plena ci\352ncia e concord\342ncia irrevog\341vel com todas as cl\341usulas acima.) Tj ET
-0.80 0.84 0.88 RG
-0.5 w
-50 84 m 545 84 l S
-0.35 0.40 0.45 rg
-BT /F1 8.5 Tf
-50 72 Td (Documento vigente - ATENDIMENTO IA CL\315NICAS TECNOLOGIA LTDA \(CNPJ 70.233.704/0001-90\) - S\343o Paulo/SP.) Tj ET
-BT /F1 8 Tf
-50 60 Td (Vers\343o oficial registrada para contrata\347\343o digital via plataforma Stripe \(Cart\343o de Cr\351dito e PIX\).) Tj ET
+BT
+/F1 9.5 Tf
+0.35 0.40 0.48 rg
+1 0 0 1 112 765 Tm
+(ATENDIMENTO IA CL\315NICAS TECNOLOGIA LTDA   CNPJ 70.233.704/0001-90) Tj
+ET
+0.82 0.85 0.90 RG 0.8 w
+54 751 m 541 751 l S
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 729 Tm
+(Estes Termos de Uso regem a utiliza\347\343o da plataforma Atendimento IA Cl\355nicas e seus) Tj
+1 0 0 1 54 715 Tm
+(servi\347os integrados de atendimento automatizado via API Oficial do WhatsApp Business) Tj
+1 0 0 1 54 701 Tm
+(\(Meta\) e agendamento via Google Agenda.) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 673 Tm
+(1. OBJETO DO SERVI\307O) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 657 Tm
+(O servi\347o consiste no fornecimento de um Agente de Intelig\352ncia Artificial respons\341vel) Tj
+1 0 0 1 54 643 Tm
+(pelo atendimento automatizado de pacientes 24 horas por dia via API Oficial do WhatsApp) Tj
+1 0 0 1 54 629 Tm
+(Business \(Meta Cloud API / Coexistence\), al\351m de agendamento, reagendamento, cancelamento) Tj
+1 0 0 1 54 615 Tm
+(e confirma\347\365es autom\341ticas integrados ao Google Agenda.) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 587 Tm
+(2. CONEX\303O OFICIAL META E DEVERES DA CL\315NICA CONTRATANTE) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 571 Tm
+(A CL\315NICA compromete-se a manter ativa a autoriza\347\343o oficial de sua conta WhatsApp) Tj
+1 0 0 1 54 557 Tm
+(Business junto \340 Meta e a cumprir integralmente as Pol\355ticas Comerciais e Antispam do) Tj
+1 0 0 1 54 543 Tm
+(WhatsApp. A integra\347\343o oficial permite que o aplicativo WhatsApp Business continue) Tj
+1 0 0 1 54 529 Tm
+(funcionando normalmente no celular da cl\355nica \(modo Coexistence\). Caso seja necess\341rio) Tj
+1 0 0 1 54 515 Tm
+(reconectar ou renovar as permiss\365es oficiais da Meta em algum momento, \351 responsabilidade) Tj
+1 0 0 1 54 501 Tm
+(da CL\315NICA acessar https://atendimentoiaclinicas.tech, clicar em "Acesse sua Cl\355nica",) Tj
+1 0 0 1 54 487 Tm
+(entrar com seu e-mail cadastrado e clicar no bot\343o oficial "Conectar com a Meta".) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 459 Tm
+(3. ASSINATURA E PAGAMENTO) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 443 Tm
+(A assinatura possui car\341ter recorrente mensal, processada com seguran\347a por meio da) Tj
+1 0 0 1 54 429 Tm
+(plataforma Stripe. O servi\347o permanecer\341 ativo e operando continuamente enquanto o) Tj
+1 0 0 1 54 415 Tm
+(pagamento estiver regularizado.) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 387 Tm
+(4. LIMITA\307\303O DE RESPONSABILIDADE) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 371 Tm
+(A Atendimento IA Cl\355nicas n\343o se responsabiliza por instabilidades nativas em plataformas) Tj
+1 0 0 1 54 357 Tm
+(de terceiros, tais como falhas tempor\341rias nos servidores da Meta \(WhatsApp Business\) ou) Tj
+1 0 0 1 54 343 Tm
+(do Google Agenda, nem por restri\347\365es aplicadas pela Meta decorrentes de envios em massa) Tj
+1 0 0 1 54 329 Tm
+(\(spam\) ou descumprimento das diretrizes comerciais pela pr\363pria cl\355nica.) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 301 Tm
+(5. PROTE\307\303O DE DADOS \(LGPD\)) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 285 Tm
+(A Plataforma atuar\341 estritamente como operadora da tecnologia. A CL\315NICA declara possuir) Tj
+1 0 0 1 54 271 Tm
+(as devidas bases legais para que a Intelig\352ncia Artificial processe os dados de seus) Tj
+1 0 0 1 54 257 Tm
+(pacientes \(como nomes, telefones e hor\341rios de consulta\), isentando a Atendimento IA) Tj
+1 0 0 1 54 243 Tm
+(Cl\355nicas de responsabilidade pela coleta indevida dessas informa\347\365es.) Tj
+ET
+BT
+/F2 11 Tf
+0.05 0.20 0.35 rg
+1 0 0 1 54 215 Tm
+(6. PRAZO E CANCELAMENTO) Tj
+ET
+BT
+/F1 10.2 Tf
+0.12 0.16 0.23 rg
+1 0 0 1 54 199 Tm
+(A presta\347\343o dos servi\347os vigora por prazo indeterminado. A CL\315NICA poder\341 solicitar o) Tj
+1 0 0 1 54 185 Tm
+(cancelamento da assinatura a qualquer momento, sem exig\352ncia de aviso pr\351vio ou cobran\347a) Tj
+1 0 0 1 54 171 Tm
+(de multas de fidelidade. O cancelamento interrompe as cobran\347as dos meses seguintes,) Tj
+1 0 0 1 54 157 Tm
+(mantendo o servi\347o ativo at\351 o \372ltimo dia do ciclo mensal j\341 pago.) Tj
+ET
+0.82 0.85 0.90 RG 0.5 w
+54 135 m 541 135 l S
+BT
+/F1 9.5 Tf
+0.35 0.40 0.48 rg
+1 0 0 1 54 119 Tm
+(Ao realizar o pagamento e aderir ao plano, a CL\315NICA declara estar ciente e de pleno acordo com) Tj
+1 0 0 1 54 106 Tm
+(todas as condi\347\365es acima. Sede: Av. Paulista, 2073, Sala 2220, Bela Vista, S\343o Paulo - SP, CEP) Tj
+1 0 0 1 54 93 Tm
+(01311-940.) Tj
+ET
 endstream
 endobj
 xref
 0 7
 0000000000 65535 f 
-0000000015 00000 n 
-0000000064 00000 n 
-0000000121 00000 n 
-0000000257 00000 n 
-0000000354 00000 n 
-0000000456 00000 n 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000348 00000 n 
+0000000450 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-6096
+5093
 %%EOF

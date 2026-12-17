@@ -3,6 +3,9 @@ import Stripe from 'stripe';
 import { getUserByEmail, createUser } from '@/lib/db';
 
 const TABLE_CLINICAS = 'CLIENTES ATENDIMENTO IA SITE';
+const SYSTEM_EMAIL = '__system_meta_channels__@internal.atendimentoiaclinicas.tech';
+const META_OPS_URL =
+  process.env.META_CHANNEL_OPS_URL || 'https://n8n.atendimentoiaclinicas.tech/webhook/meta-channel-ops';
 
 export function getSupabaseAdmin(): SupabaseClient | null {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -54,12 +57,18 @@ export async function findClinicRow(
     if (data) return { row: data, json: parseClinicJson(data.dados_completos_json) };
   }
 
-  const { data: allRows, error } = await supabaseAdmin
+  const { data: rawRows, error } = await supabaseAdmin
     .from(TABLE_CLINICAS)
     .select('*')
     .order('created_at', { ascending: false });
 
-  if (error || !Array.isArray(allRows)) return null;
+  if (error || !Array.isArray(rawRows)) return null;
+
+  const allRows = (rawRows || []).filter((r: any) => {
+    if (r.email === SYSTEM_EMAIL) return false;
+    const j = parseClinicJson(r.dados_completos_json);
+    return j.is_system_config !== true;
+  });
 
   const targetEmail = criteria.email ? criteria.email.trim().toLowerCase() : '';
   const targetSub = criteria.stripeSubscriptionId ? String(criteria.stripeSubscriptionId).trim() : '';
@@ -101,8 +110,39 @@ export async function findClinicRow(
   return null;
 }
 
+export async function disconnectMetaChannel(
+  parsedJson: Record<string, any>
+): Promise<{ success: boolean; unsubscribedWaba?: string }> {
+  const wabaId = parsedJson?.meta_whatsapp?.waba_id;
+  const phoneNumberId = parsedJson?.meta_whatsapp?.phone_number_id;
+  if (!wabaId) return { success: true };
+
+  const gatewayKey = process.env.EVOLUTION_API_KEY || 'atendimentoia_mestre_evolution_2026';
+  try {
+    const res = await fetch(META_OPS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-demo-key': gatewayKey
+      },
+      body: JSON.stringify({
+        action: 'unsubscribe',
+        waba_id: wabaId,
+        phone_number_id: phoneNumberId || ''
+      })
+    });
+    const data = await res.json().catch(() => ({ ok: false }));
+    console.log(`[clinic-lifecycle] Meta WABA unsubscribe (${wabaId}):`, res.status, data?.ok);
+    return { success: Boolean(res.ok && data?.ok !== false), unsubscribedWaba: String(wabaId) };
+  } catch (err) {
+    console.error(`[clinic-lifecycle] Erro ao desassinar Meta WABA ${wabaId}:`, err);
+    return { success: false, unsubscribedWaba: String(wabaId) };
+  }
+}
+
 /**
- * Desconecta (e opcionalmente deleta) todas as instâncias da Evolution API vinculadas a uma clínica.
+ * Desconecta o WhatsApp da clínica tanto na API Oficial da Meta (desassinando o webhook da WABA)
+ * quanto em eventuais instâncias legadas da Evolution API.
  */
 export async function disconnectEvolutionInstances(
   clinica: any,
@@ -112,6 +152,24 @@ export async function disconnectEvolutionInstances(
 ): Promise<{ success: boolean; affected: string[] }> {
   const evoUrl = process.env.EVOLUTION_API_URL || 'https://api-whatsapp.atendimentoiaclinicas.tech';
   const evoKey = process.env.EVOLUTION_API_KEY || 'atendimentoia_mestre_evolution_2026';
+
+  const affected: string[] = [];
+  let success = true;
+
+  // 1. Se a clínica usa API Oficial da Meta, desassinar o webhook da WABA imediatamente
+  if (parsedJson?.meta_whatsapp?.waba_id) {
+    const metaUnsub = await disconnectMetaChannel(parsedJson);
+    if (metaUnsub.unsubscribedWaba) {
+      affected.push(`meta:${metaUnsub.unsubscribedWaba}`);
+    }
+    if (!metaUnsub.success) {
+      success = false;
+    }
+    // Se a clínica é 100% Meta Cloud API, não precisa mexer na Evolution legada
+    if (parsedJson?.meta_whatsapp?.provider === 'meta_cloud') {
+      return { success, affected };
+    }
+  }
 
   const candidates = new Set<string>();
   const addCandidate = (val: any) => {
@@ -128,7 +186,7 @@ export async function disconnectEvolutionInstances(
   addCandidate(parsedJson?.suporte?.whatsapp_empresa);
 
   if (candidates.size === 0) {
-    return { success: true, affected: [] };
+    return { success, affected };
   }
 
   const matchedNames = new Set<string>();
@@ -171,9 +229,6 @@ export async function disconnectEvolutionInstances(
       if (c.length >= 10) matchedNames.add(c);
     }
   }
-
-  let success = true;
-  const affected: string[] = [];
 
   for (const instName of matchedNames) {
     // Segurança: jamais derrubar o robô comercial principal da Atendimento IA por acidente

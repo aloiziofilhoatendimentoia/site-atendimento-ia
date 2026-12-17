@@ -36,6 +36,9 @@ interface Clinica {
   stripe_subscription_id?: string | null;
   suspended_reason?: string | null;
   manual_override_suspended?: boolean;
+  whatsapp_provider?: 'meta_cloud' | 'evolution';
+  meta_phone_number_id?: string | null;
+  meta_coexistence?: boolean;
   created_at: string;
 }
 
@@ -306,16 +309,20 @@ export default function AdminDashboardPage() {
 
     for (let i = 0; i < newList.length; i++) {
       const c = newList[i];
-      if (!c.telefone) {
+      if (!c.telefone && !c.meta_phone_number_id) {
         c.status = 'offline';
         off++;
         updateStats(total, on, off, newList);
         continue;
       }
 
-      const instanceName = c.telefone.replace(/\D/g, '');
+      const instanceName = (c.telefone || '').replace(/\D/g, '');
+      const qs = new URLSearchParams();
+      if (instanceName) qs.set('instance', instanceName);
+      if (c.id) qs.set('clinicaId', String(c.id));
+      if (c.meta_phone_number_id) qs.set('phoneNumberId', String(c.meta_phone_number_id));
       try {
-        const res = await fetch(`/api/empresa/status-conexao?instance=${instanceName}`);
+        const res = await fetch(`/api/empresa/status-conexao?${qs.toString()}`);
         if (res.ok) {
           const statusData = await res.json();
           if (statusData.state === 'open') {
@@ -615,7 +622,12 @@ export default function AdminDashboardPage() {
                         </div>
                       </td>
                       <td className="py-4 px-6 font-mono text-sm text-purple-300">
-                        {clinica.telefone || 'Não Configurado'}
+                        <div>{clinica.telefone || 'Não Configurado'}</div>
+                        {clinica.whatsapp_provider === 'meta_cloud' && (
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-sans font-bold uppercase bg-blue-950/50 text-blue-300 border border-blue-800/60">
+                            API Oficial Meta
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-6">
                         <div className="flex items-center space-x-2">

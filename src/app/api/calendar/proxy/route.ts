@@ -16,17 +16,49 @@ export async function POST(req: Request) {
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    const { data: clientData, error: clientErr } = await supabase
-      .from('CLIENTES ATENDIMENTO IA SITE')
-      .select('*')
-      .eq('id', empresa_id)
-      .single();
+    const SYSTEM_EMAIL = '__system_meta_channels__@internal.atendimentoiaclinicas.tech';
+    const isDemoCalendarReq = String(empresa_id).toLowerCase() === 'demo';
 
-    if (clientErr || !clientData || !clientData.dados_completos_json) {
+    let clientData: any = null;
+    let usingSystemDemoRow = false;
+
+    if (isDemoCalendarReq) {
+      const { data: sysRow } = await supabase
+        .from('CLIENTES ATENDIMENTO IA SITE')
+        .select('*')
+        .eq('email', SYSTEM_EMAIL)
+        .maybeSingle();
+      if (sysRow) {
+        clientData = sysRow;
+        usingSystemDemoRow = true;
+      }
+    } else {
+      const { data: rowData } = await supabase
+        .from('CLIENTES ATENDIMENTO IA SITE')
+        .select('*')
+        .eq('id', empresa_id)
+        .maybeSingle();
+      if (rowData) {
+        clientData = rowData;
+      } else if (String(empresa_id) === '70') {
+        // Fallback de segurança para demonstração caso alguma execução antiga ainda envie '70'
+        const { data: sysRow } = await supabase
+          .from('CLIENTES ATENDIMENTO IA SITE')
+          .select('*')
+          .eq('email', SYSTEM_EMAIL)
+          .maybeSingle();
+        if (sysRow) {
+          clientData = sysRow;
+          usingSystemDemoRow = true;
+        }
+      }
+    }
+
+    if (!clientData || !clientData.dados_completos_json) {
       return NextResponse.json({ error: 'Google Calendar nao conectado para esta clinica (ID invalido).' }, { status: 200 });
     }
 
-    let parsedConfig;
+    let parsedConfig: any;
     try {
       parsedConfig = typeof clientData.dados_completos_json === 'string' 
         ? JSON.parse(clientData.dados_completos_json) 
@@ -35,7 +67,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Falha ao ler configuracoes da clinica.' }, { status: 200 });
     }
 
-    let integration = parsedConfig.googleTokens;
+    let integration = usingSystemDemoRow
+      ? parsedConfig?.channels?.demo?.googleTokens
+      : parsedConfig?.googleTokens;
     if (!integration || !integration.access_token) {
       return NextResponse.json({ error: 'Google Calendar nao conectado para esta clinica.' }, { status: 200 });
     }
@@ -72,12 +106,18 @@ export async function POST(req: Request) {
         expiry_date: newExpiry
       };
       
-      parsedConfig.googleTokens = integration;
+      if (usingSystemDemoRow) {
+        parsedConfig.channels = parsedConfig.channels || {};
+        parsedConfig.channels.demo = parsedConfig.channels.demo || {};
+        parsedConfig.channels.demo.googleTokens = integration;
+      } else {
+        parsedConfig.googleTokens = integration;
+      }
       
       await supabase
         .from('CLIENTES ATENDIMENTO IA SITE')
         .update({ dados_completos_json: JSON.stringify(parsedConfig) })
-        .eq('id', empresa_id);
+        .eq('id', clientData.id);
     }
 
     const accessToken = integration.access_token;

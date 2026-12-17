@@ -32,6 +32,8 @@ import {
   Check
 } from 'lucide-react';
 import Logo from '@/components/Logo';
+import MetaIcon from '@/components/MetaIcon';
+import MetaEmbeddedSignupButton, { MetaSignupPayload } from '@/components/MetaEmbeddedSignupButton';
 
 interface LogItem {
   time: string;
@@ -56,15 +58,9 @@ export default function DashboardPage() {
   const [authError, setAuthError] = useState('');
   const [testCodeMsg, setTestCodeMsg] = useState('');
 
-  // Estados de Conexão WhatsApp Dinâmica
+  // Estados de Conexão WhatsApp Dinâmica (API Oficial Meta)
   const [whatsappState, setWhatsappState] = useState<string>('unknown');
   const [showReconnectModal, setShowReconnectModal] = useState(false);
-  const [connectionMode, setConnectionMode] = useState<'qr' | 'pairing'>('qr');
-  const [qrBase64, setQrBase64] = useState('');
-  const [qrLoading, setQrLoading] = useState(false);
-  const [pairingPhone, setPairingPhone] = useState('');
-  const [pairingCode, setPairingCode] = useState('');
-  const [pairingLoading, setPairingLoading] = useState(false);
   const [reconnectError, setReconnectError] = useState('');
   const [isConnected, setIsConnected] = useState(false);
 
@@ -128,9 +124,9 @@ export default function DashboardPage() {
       
       setData(finalData);
       
-      // Consultar o status real do WhatsApp inicial
-      const cleanPhone = finalData?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '81999049361';
-      await checkWhatsappStatus(cleanPhone);
+      // Consultar o status real do WhatsApp inicial (API Oficial Meta ou legado)
+      const cleanPhone = finalData?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '';
+      await checkWhatsappStatus(cleanPhone, finalData?.clinicaId, finalData?.metaWhatsapp?.phoneNumberId);
       setLoading(false);
     } catch (err) {
       console.error('Erro ao carregar dados do dashboard:', err);
@@ -139,12 +135,17 @@ export default function DashboardPage() {
   }
 
   // Verificar status de conexão do WhatsApp
-  async function checkWhatsappStatus(instanceName: string) {
+  async function checkWhatsappStatus(instanceName: string, clinicaId?: string | null, phoneNumberId?: string | null) {
     try {
-      const res = await fetch(`/api/empresa/status-conexao?instance=${instanceName}`);
+      const qs = new URLSearchParams();
+      if (instanceName) qs.set('instance', instanceName);
+      if (clinicaId) qs.set('clinicaId', String(clinicaId));
+      if (phoneNumberId) qs.set('phoneNumberId', String(phoneNumberId));
+      if (!qs.toString()) return;
+      const res = await fetch(`/api/empresa/status-conexao?${qs.toString()}`);
       if (res.ok) {
-        const data = await res.json();
-        setWhatsappState(data.state);
+        const stData = await res.json();
+        setWhatsappState(stData.state);
       }
     } catch (err) {
       console.error('Erro ao checar status do WhatsApp:', err);
@@ -155,43 +156,14 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!authenticated || !data) return;
     
-    const instanceName = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '81999049361';
+    const instanceName = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '';
     
     const interval = setInterval(() => {
-      checkWhatsappStatus(instanceName);
-    }, 10000); // Checa a cada 10 segundos
+      checkWhatsappStatus(instanceName, data?.clinicaId, data?.metaWhatsapp?.phoneNumberId);
+    }, 15000);
     
     return () => clearInterval(interval);
   }, [authenticated, data]);
-
-  // Polling para quando o modal de reconexão está aberto
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (showReconnectModal && data && !isConnected) {
-      const instanceName = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '81999049361';
-      interval = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/empresa/status-conexao?instance=${instanceName}`);
-          if (res.ok) {
-            const statusData = await res.json();
-            if (statusData.state === 'open') {
-              setIsConnected(true);
-              setWhatsappState('open');
-              setTimeout(() => {
-                setShowReconnectModal(false);
-                setIsConnected(false);
-              }, 2000);
-            }
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }, 3000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [showReconnectModal, data, isConnected]);
 
   // Enviar código OTP
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -267,87 +239,38 @@ export default function DashboardPage() {
     }
   };
 
-  // Solicitar QR Code para reconexão
-  const handleOpenReconnect = async () => {
-    if (!data) return;
-    const instanceName = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '81999049361';
-    
-    setShowReconnectModal(true);
-    setQrLoading(true);
-    setConnectionMode('qr');
-    setPairingCode('');
+  // Abrir modal de conexão / reconexão Oficial Meta
+  const handleOpenReconnect = () => {
+    setReconnectError('');
     setIsConnected(false);
-    
-    // Configura o telefone padrão para pareamento
-    const cleanPhone = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '');
-    setPairingPhone(cleanPhone || '55');
-
-    try {
-      const res = await fetch('/api/empresa/gerar-qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instanceName })
-      });
-      const qrData = await res.json();
-      if (!res.ok) throw new Error(qrData.error || 'Erro ao gerar QR Code');
-      if (qrData.evolutionQrCode) {
-        setQrBase64(qrData.evolutionQrCode);
-      }
-    } catch (err: any) {
-      setReconnectError(err.message);
-    } finally {
-      setQrLoading(false);
-    }
+    setShowReconnectModal(true);
   };
 
-  // Recarregar QR Code no modal
-  const handleRegenerateQr = async () => {
-    if (!data) return;
-    const instanceName = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '') || '81999049361';
-    setQrLoading(true);
+  // Finalizar conexão Oficial Meta (Coexistence)
+  const handleMetaReconnectSuccess = async (payload: MetaSignupPayload) => {
     setReconnectError('');
-    try {
-      const res = await fetch('/api/empresa/gerar-qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instanceName })
-      });
-      const qrData = await res.json();
-      if (!res.ok) throw new Error(qrData.error || 'Erro ao recarregar QR Code');
-      if (qrData.evolutionQrCode) {
-        setQrBase64(qrData.evolutionQrCode);
-      }
-    } catch (err: any) {
-      setReconnectError(err.message);
-    } finally {
-      setQrLoading(false);
+    const res = await fetch('/api/empresa/meta-onboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: payload.code,
+        wabaId: payload.wabaId || '',
+        phoneNumberId: payload.phoneNumberId || '',
+        clinicaId: data?.clinicaId || '',
+        ownerEmail: data?.ownerEmail || email || '',
+        coexistence: true
+      })
+    });
+    const resData = await res.json();
+    if (!res.ok || !resData?.success) {
+      throw new Error(resData?.error || 'Não foi possível concluir a conexão oficial com a Meta.');
     }
-  };
-
-  // Gerar código de pareamento no modal
-  const handleGeneratePairingCode = async () => {
-    if (!data) return;
-    const cleanPhone = pairingPhone.replace(/\D/g, '');
-    const cleanClinica = data?.suporte?.whatsapp_empresa?.replace(/\D/g, '');
-    const targetInst = cleanClinica || cleanPhone || '81999049361';
-    setPairingLoading(true);
-    setReconnectError('');
-    try {
-      const res = await fetch('/api/empresa/gerar-pairing-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instanceName: targetInst, phoneNumber: pairingPhone })
-      });
-      const resData = await res.json();
-      if (!res.ok) throw new Error(resData.error || 'Erro ao gerar código de celular.');
-      if (resData.pairingCode) {
-        setPairingCode(resData.pairingCode);
-      }
-    } catch (err: any) {
-      setReconnectError(err.message);
-    } finally {
-      setPairingLoading(false);
-    }
+    setIsConnected(true);
+    setWhatsappState('open');
+    await loadDashboardData();
+    setTimeout(() => {
+      setShowReconnectModal(false);
+    }, 2200);
   };
 
   // Simular novas interações da IA em logs em tempo real
@@ -843,17 +766,19 @@ export default function DashboardPage() {
 
       </div>
 
-      {/* 🔴 MODAL DE RECONEXÃO DO WHATSAPP (EXATAMENTE COMO O ONBOARDING) */}
+      {/* MODAL OFICIAL META (COEXISTENCE) DE RECONEXÃO DO WHATSAPP */}
       {showReconnectModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
           <div className="bg-[#121417] border border-[#27272a] w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl relative">
-            <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-teal-500 to-emerald-500" />
+            <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-[#0081FB] via-[#0064E0] to-teal-500" />
             
             {/* Header Modal */}
             <div className="px-8 pt-8 pb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white tracking-tight flex items-center space-x-2">
-                <Wifi className="w-5 h-5 text-teal-400" />
-                <span>Reconectar WhatsApp Clínica</span>
+              <h3 className="text-lg font-bold text-white tracking-tight flex items-center space-x-2.5">
+                <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0081FB] to-[#0064E0] flex items-center justify-center text-white">
+                  <MetaIcon className="w-5 h-5" />
+                </span>
+                <span>Conectar WhatsApp Oficial (Meta)</span>
               </h3>
               <button 
                 onClick={() => setShowReconnectModal(false)}
@@ -864,123 +789,47 @@ export default function DashboardPage() {
             </div>
 
             {/* Modal Body */}
-            <div className="px-8 pb-8 text-center flex flex-col items-center">
-              
-              {/* Abas */}
-              <div className="flex w-full border-b border-gray-800 mb-6 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setConnectionMode('qr')}
-                  className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                    connectionMode === 'qr' 
-                      ? 'border-teal-500 text-teal-400' 
-                      : 'border-transparent text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  QR Code (Computador)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConnectionMode('pairing')}
-                  className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                    connectionMode === 'pairing' 
-                      ? 'border-teal-500 text-teal-400' 
-                      : 'border-transparent text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  Conexão Direta (Celular)
-                </button>
-              </div>
+            <div className="px-8 pb-8 text-center flex flex-col items-center space-y-5">
+              <p className="text-gray-300 text-sm leading-relaxed">
+                Autorize a conexão oficial da <strong className="text-blue-400">Meta</strong> com o{' '}
+                <strong className="text-white">WhatsApp Business</strong> da clínica. Seu aplicativo no celular continua funcionando normalmente!
+              </p>
 
               {reconnectError && (
-                <div className="w-full bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl mb-6 text-xs font-semibold text-left flex items-start space-x-2 animate-fade-in">
+                <div className="w-full bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl text-xs font-semibold text-left flex items-start space-x-2 animate-fade-in">
                   <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
                   <span>{reconnectError}</span>
                 </div>
               )}
 
-              {connectionMode === 'qr' ? (
-                <>
-                  <p className="text-gray-400 text-xs mb-6 px-4">
-                    Pegue o celular da clínica, abra o WhatsApp, vá em <strong className="text-white">Aparelhos Conectados</strong> e escaneie o código abaixo.
-                  </p>
-
-                  <div className="bg-white p-4 rounded-xl shadow-inner mb-6 relative min-h-[220px] min-w-[220px] flex items-center justify-center">
-                    {qrLoading ? (
-                      <div className="flex flex-col items-center justify-center text-gray-500">
-                        <RefreshCw className="w-8 h-8 animate-spin mb-2 text-teal-500" />
-                        <span className="text-xs font-semibold">Gerando novo QR...</span>
-                      </div>
-                    ) : (
-                      <img src={qrBase64} alt="WhatsApp QR Code" className="w-[200px] h-[200px]" />
-                    )}
-                  </div>
-
-                  <div className="w-full mb-6">
-                    <button 
-                      onClick={handleRegenerateQr}
-                      disabled={qrLoading}
-                      className="w-full py-3 px-4 bg-teal-600/10 border border-teal-500/30 hover:bg-teal-600/20 text-teal-400 font-semibold rounded-xl transition-colors flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer text-xs"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${qrLoading ? 'animate-spin' : ''}`} /> <span>Gerar Novamente</span>
-                    </button>
-                  </div>
-                </>
+              {isConnected ? (
+                <div className="w-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 p-4 rounded-xl text-sm font-bold flex items-center justify-center space-x-2">
+                  <CheckCircle className="w-5 h-5 text-emerald-400" />
+                  <span>WhatsApp Business conectado com sucesso via API Oficial da Meta!</span>
+                </div>
               ) : (
-                <>
-                  <p className="text-gray-400 text-xs mb-6 px-4">
-                    Insira o número do WhatsApp da clínica com o código do país e DDD para gerar o código de pareamento.
-                  </p>
-
-                  <div className="w-full space-y-4 mb-6">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={pairingPhone}
-                        onChange={(e) => setPairingPhone(e.target.value)}
-                        placeholder="Ex: 5511999999999"
-                        className="flex-1 bg-[#181a1f] border border-gray-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-teal-500 text-center text-sm"
-                      />
-                      <button
-                        onClick={handleGeneratePairingCode}
-                        disabled={pairingLoading || !pairingPhone}
-                        className="px-5 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl transition-colors disabled:opacity-50 cursor-pointer text-xs whitespace-nowrap flex items-center justify-center"
-                      >
-                        {pairingLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : "Gerar Código"}
-                      </button>
+                <div className="w-full space-y-4">
+                  <div className="bg-[#181a1f] border border-blue-900/40 rounded-2xl p-4 text-left text-xs text-gray-300 space-y-2">
+                    <div className="font-bold text-blue-300 flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-blue-400 shrink-0" />
+                      <span>Conexão Oficial Meta Coexistence:</span>
                     </div>
-
-                    {pairingCode ? (
-                      <div className="bg-[#181a1f] border border-teal-500/30 p-6 rounded-2xl text-center space-y-4 animate-fade-in">
-                        <span className="text-xs text-gray-400 uppercase tracking-widest block font-bold">Código de Conexão</span>
-                        <div className="text-2xl font-extrabold text-teal-400 tracking-wider font-mono select-all bg-[#0c0d0e] py-3 rounded-xl border border-[#27272a] shadow-inner">
-                          {pairingCode}
-                        </div>
-                        <div className="text-left text-[11px] text-gray-300 space-y-2 pt-2 border-t border-gray-800">
-                          <p className="font-semibold text-white">Como conectar no seu WhatsApp:</p>
-                          <p>1. Abra o WhatsApp no celular que deseja conectar.</p>
-                          <p>2. Vá em <strong className="text-white">Aparelhos Conectados</strong> &gt; <strong className="text-white">Conectar um aparelho</strong>.</p>
-                          <p>3. Toque em <strong className="text-white">Conectar com número de telefone</strong> na parte inferior.</p>
-                          <p>4. Insira o código acima na tela do seu celular.</p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="bg-[#181a1f]/50 border border-dashed border-[#27272a] p-8 rounded-xl text-center text-xs text-gray-500">
-                        Clique em "Gerar Código" para obter a chave de pareamento de 8 dígitos.
-                      </div>
-                    )}
+                    <p>• Sem QR Code instável e sem quedas inesperadas.</p>
+                    <p>• O WhatsApp Business continua aberto e normal no celular da recepção.</p>
+                    <p>• Confirmações de consulta 24h enviadas com selo oficial da Meta.</p>
                   </div>
-                </>
-              )}
 
-              {isConnected && (
-                <div className="w-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 p-3 rounded-xl mb-4 text-xs font-semibold flex items-center justify-center space-x-2 animate-bounce">
-                  <CheckCircle className="w-4 h-4 text-emerald-400" />
-                  <span>WhatsApp Conectado com Sucesso!</span>
+                  <MetaEmbeddedSignupButton
+                    label="Conectar com a Meta (WhatsApp Business)"
+                    loadingLabel="Finalizando conexão oficial..."
+                    onSuccess={handleMetaReconnectSuccess}
+                    onError={msg => setReconnectError(msg)}
+                    className="w-full inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#0081FB] to-[#0064E0] hover:from-[#168BFF] hover:to-[#0057C8] disabled:opacity-50 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl shadow-lg shadow-blue-950/50 transition-all cursor-pointer"
+                  />
                 </div>
               )}
 
-              <div className="bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 rounded-xl text-left w-full space-y-1 mb-3">
+              <div className="bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 rounded-xl text-left w-full space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
                   <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>Lembretes rápidos antes de usar:</span>
@@ -989,13 +838,8 @@ export default function DashboardPage() {
                   • <strong className="text-amber-300">Desative mensagens automáticas</strong> do WhatsApp Business (Saudação/Ausência) e outros robôs.
                 </p>
                 <p className="text-[11px] text-amber-100/85 leading-snug">
-                  • <strong className="text-amber-300">Não faça disparos em massa (spam)</strong> neste chip para evitar bloqueios pelo WhatsApp.
+                  • <strong className="text-amber-300">Não faça disparos em massa (spam)</strong> para manter a qualidade verde na Meta.
                 </p>
-              </div>
-
-              <div className="w-full bg-gray-800 text-gray-400 p-3 rounded-xl text-xs flex items-center justify-center space-x-2">
-                <span>Aguardando leitura ou pareamento no celular...</span>
-                <RefreshCw className="w-4 h-4 animate-spin text-teal-500" />
               </div>
             </div>
           </div>

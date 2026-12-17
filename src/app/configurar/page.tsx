@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Logo from '@/components/Logo';
+import MetaIcon from '@/components/MetaIcon';
+import MetaEmbeddedSignupButton, { MetaSignupPayload } from '@/components/MetaEmbeddedSignupButton';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   MessageCircle,
@@ -177,19 +179,12 @@ function ConfigurarFormContent() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // ESTADOS DO MODAL QR CODE
+  // ESTADOS DO MODAL OFICIAL META (COEXISTENCE)
   const [showQrModal, setShowQrModal] = useState(false);
-  const [qrBase64, setQrBase64] = useState('');
   const [instanceName, setInstanceName] = useState('');
-  const [qrLoading, setQrLoading] = useState(false);
-
-  // ESTADOS DE PAREAMENTO / DEVICE DETECTION
-  const [, setIsMobileDevice] = useState(false);
-  const [connectionMode, setConnectionMode] = useState<'qr' | 'pairing'>('qr');
-  const [pairingCode, setPairingCode] = useState('');
-  const [pairingLoading, setPairingLoading] = useState(false);
-  const [pairingPhone, setPairingPhone] = useState('55');
-  const pairingPhoneInputRef = React.useRef<HTMLInputElement>(null);
+  const [savedClinicaId, setSavedClinicaId] = useState('');
+  const [savedOwnerEmail, setSavedOwnerEmail] = useState('');
+  const [metaConnectedPhone, setMetaConnectedPhone] = useState('');
 
   // 1. DADOS DA CLÍNICA
   const [nomeClinica, setNomeClinica] = useState('');
@@ -431,32 +426,6 @@ function ConfigurarFormContent() {
     updateEspecialista(index, 'especialidade', novasPartes.join(', '));
   };
 
-  // Detectar dispositivo móvel
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
-      const isMobile = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
-        userAgent.toLowerCase()
-      );
-      setIsMobileDevice(isMobile);
-      if (isMobile) {
-        setConnectionMode('pairing');
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (showQrModal && connectionMode === 'pairing') {
-      setTimeout(() => {
-        if (pairingPhoneInputRef.current) {
-          pairingPhoneInputRef.current.focus();
-          const len = pairingPhoneInputRef.current.value.length;
-          pairingPhoneInputRef.current.setSelectionRange(len, len);
-        }
-      }, 150);
-    }
-  }, [showQrModal, connectionMode]);
-
   useEffect(() => {
     if (showQrModal) {
       window.history.pushState({ modalOpen: true }, '');
@@ -488,8 +457,6 @@ function ConfigurarFormContent() {
         if (parsed.emailAdmin) setEmailAdmin(parsed.emailAdmin);
         if (parsed.whatsappClinica) {
           setWhatsappClinica(parsed.whatsappClinica);
-          const clean = parsed.whatsappClinica.replace(/\D/g, '');
-          setPairingPhone(clean ? (clean.startsWith('55') ? clean : '55' + clean) : '55');
         }
         if (Array.isArray(parsed.especialistas) && parsed.especialistas.length > 0) {
           setEspecialistas(parsed.especialistas);
@@ -665,35 +632,26 @@ function ConfigurarFormContent() {
     instrucoesGerais
   ]);
 
-  const handleGeneratePairingCode = async () => {
-    if (!pairingPhone) {
-      setErrorMessage('Por favor, digite o número do WhatsApp para pareamento.');
-      return;
-    }
-    setPairingLoading(true);
+  const handleMetaOnboardSuccess = async (payload: MetaSignupPayload) => {
     setErrorMessage('');
-    try {
-      const cleanPhone = pairingPhone.replace(/\D/g, '');
-      const cleanClinica = whatsappClinica.replace(/\D/g, '');
-      const targetInst =
-        cleanClinica || cleanPhone || instanceName || `clinica_${Math.floor(1000 + Math.random() * 9000)}`;
-      setInstanceName(targetInst);
-
-      const res = await fetch('/api/empresa/gerar-pairing-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instanceName: targetInst, phoneNumber: pairingPhone })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao gerar código de pareamento');
-      if (data.pairingCode) {
-        setPairingCode(data.pairingCode);
-      }
-    } catch (e: any) {
-      setErrorMessage(e.message || 'Erro ao gerar código de conexão.');
-    } finally {
-      setPairingLoading(false);
+    const res = await fetch('/api/empresa/meta-onboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: payload.code,
+        wabaId: payload.wabaId || '',
+        phoneNumberId: payload.phoneNumberId || '',
+        clinicaId: savedClinicaId || '',
+        ownerEmail: savedOwnerEmail || emailAdmin || '',
+        coexistence: true
+      })
+    });
+    const resData = await res.json();
+    if (!res.ok || !resData?.success) {
+      throw new Error(resData?.error || 'Não foi possível concluir a conexão oficial com a Meta.');
     }
+    setMetaConnectedPhone(resData.displayPhone || whatsappClinica || instanceName);
+    setIsConnected(true);
   };
 
   const handleLogout = async () => {
@@ -761,73 +719,6 @@ function ConfigurarFormContent() {
   }, []);
 
   const [isConnected, setIsConnected] = useState(false);
-
-  const handleRefreshQr = async (forceReset = false, overrideInstance?: string) => {
-    const targetInst = overrideInstance || instanceName || whatsappClinica.replace(/\D/g, '');
-    if (!targetInst) return;
-    if (forceReset) {
-      setQrLoading(true);
-      setErrorMessage('');
-    }
-    try {
-      const res = await fetch('/api/empresa/gerar-qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instanceName: targetInst, forceReset })
-      });
-      const data = await res.json();
-      if (res.ok && data.alreadyConnected) {
-        setIsConnected(true);
-        return;
-      }
-      if (res.ok && data.evolutionQrCode) {
-        setQrBase64(data.evolutionQrCode);
-      } else if (forceReset) {
-        setErrorMessage(data.error || 'Não foi possível gerar um novo QR Code. Tente novamente.');
-      }
-    } catch (e) {
-      console.error('Falha ao atualizar QR Code:', e);
-      if (forceReset) {
-        setErrorMessage('Erro de conexão ao gerar novo QR Code. Tente novamente.');
-      }
-    } finally {
-      if (forceReset) setQrLoading(false);
-    }
-  };
-
-  // Polling para verificar se o QR Code foi lido + Refresh Automático do QR (APENAS na aba QR!)
-  useEffect(() => {
-    let statusInterval: NodeJS.Timeout;
-    let qrRefreshInterval: NodeJS.Timeout;
-
-    if (showQrModal && instanceName && !isConnected) {
-      statusInterval = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/empresa/status-conexao?instance=${instanceName}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.state === 'open') {
-              setIsConnected(true);
-            }
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }, 3000);
-
-      // Só atualiza o QR Code automaticamente quando o usuário está na aba QR Code
-      // (evita sobrescrever/invalidar o código de 8 dígitos quando estiver na aba Conexão Direta!)
-      if (connectionMode === 'qr') {
-        qrRefreshInterval = setInterval(() => {
-          handleRefreshQr(false, instanceName);
-        }, 20000);
-      }
-    }
-    return () => {
-      if (statusInterval) clearInterval(statusInterval);
-      if (qrRefreshInterval) clearInterval(qrRefreshInterval);
-    };
-  }, [showQrModal, instanceName, connectionMode, isConnected]);
 
   const handleGoogleLogin = () => {
     window.open('/api/auth/google', '_blank', 'width=500,height=600');
@@ -1179,24 +1070,18 @@ function ConfigurarFormContent() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao conectar com o banco de dados.');
 
-      const targetInstance = whatsappClinica.replace(/\D/g, '') || 'NumeroDeTestes';
+      const targetInstance = whatsappClinica.replace(/\D/g, '') || 'WhatsAppClinica';
       setInstanceName(targetInstance);
-      const cleanPhone = whatsappClinica.replace(/\D/g, '');
-      const defaultPhone = cleanPhone ? (cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone) : '55';
-      setPairingPhone(defaultPhone);
-      setPairingCode('');
-      setConnectionMode('qr');
+      if (data.clinicaId) setSavedClinicaId(String(data.clinicaId));
+      if (data.ownerEmail) setSavedOwnerEmail(String(data.ownerEmail));
+      if (data.metaDisplayPhone) setMetaConnectedPhone(String(data.metaDisplayPhone));
 
-      if (data.evolutionStatus === 'JaConectado') {
+      if (data.metaAlreadyConnected || data.evolutionStatus === 'JaConectado') {
         setIsConnected(true);
         setShowQrModal(true);
       } else {
         setIsConnected(false);
-        setQrBase64(data.evolutionQrCode || '');
         setShowQrModal(true);
-        if (!data.evolutionQrCode) {
-          handleRefreshQr(true, targetInstance);
-        }
       }
     } catch (err: any) {
       showError(err.message || 'Falha ao salvar as configurações no servidor.');
@@ -2773,10 +2658,11 @@ function ConfigurarFormContent() {
         </div>
       </main>
 
-      {/* MODAL DO QR CODE (TEMPO REAL) */}
+      {/* MODAL OFICIAL META (COEXISTENCE) */}
       {showQrModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#121417] border border-[#27272a] rounded-2xl p-6 sm:p-10 shadow-2xl w-full max-w-lg relative">
+          <div className="bg-[#121417] border border-[#27272a] rounded-2xl p-6 sm:p-10 shadow-2xl w-full max-w-lg relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-[#0081FB] via-[#0064E0] to-teal-500" />
             {isConnected ? (
               <div className="flex flex-col items-center text-center py-4 animate-fade-in space-y-6 w-full">
                 <div className="relative">
@@ -2790,25 +2676,26 @@ function ConfigurarFormContent() {
                 </div>
 
                 <div>
-                  <div className="inline-flex items-center space-x-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-xs font-bold uppercase tracking-wider mb-3">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                    <span>Conexão Verificada</span>
+                  <div className="inline-flex items-center space-x-2 px-3 py-1 bg-blue-500/15 border border-blue-500/30 rounded-full text-blue-300 text-xs font-bold uppercase tracking-wider mb-3">
+                    <MetaIcon className="w-3.5 h-3.5" />
+                    <span>API Oficial da Meta Verificada</span>
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-extrabold text-white">
                     WhatsApp Conectado com Sucesso!
                   </h3>
                   <p className="text-gray-300 text-sm mt-2 max-w-md">
-                    Sua Inteligência Artificial já está ativada e pronta para responder os seus pacientes no WhatsApp oficial da clínica.
+                    Sua Inteligência Artificial já está ativa pela API Oficial da Meta e pronta para atender pacientes 24h no WhatsApp Business da clínica.
                   </p>
                 </div>
 
                 <div className="w-full bg-[#181a1f] border border-emerald-500/30 p-4 rounded-xl text-left text-xs text-gray-300 space-y-2">
                   <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                     <CheckCircle className="w-4 h-4" />
-                    <span>Instância Ativa: {instanceName || whatsappClinica}</span>
+                    <span>WhatsApp Oficial Ativo: {metaConnectedPhone || whatsappClinica || instanceName}</span>
                   </div>
-                  <p>• Agendamentos automáticos ativados</p>
-                  <p>• Respostas 24/7 com IA habilitadas</p>
+                  <p>• Aplicativo WhatsApp Business mantido no seu celular (Coexistence)</p>
+                  <p>• Agendamentos e confirmações automáticas 24h ativados</p>
+                  <p>• Estabilidade oficial da Meta sem QR Code</p>
                 </div>
 
                 <button
@@ -2826,141 +2713,49 @@ function ConfigurarFormContent() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-12 h-12 bg-teal-500/10 text-teal-400 rounded-full flex items-center justify-center mb-3">
-                  <Smartphone className="w-6 h-6" />
+              <div className="flex flex-col items-center text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0081FB] to-[#0064E0] text-white flex items-center justify-center shadow-lg shadow-blue-950/50">
+                  <MetaIcon className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">Conecte sua IA ao WhatsApp</h3>
 
-                <div className="flex border-b border-[#27272a] mb-4 w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const comingFromPairing = connectionMode === 'pairing';
-                      setConnectionMode('qr');
-                      setErrorMessage('');
-                      if (comingFromPairing || !qrBase64) {
-                        handleRefreshQr(true);
-                      }
-                    }}
-                    className={`flex-1 pb-2.5 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                      connectionMode === 'qr'
-                        ? 'border-teal-500 text-teal-400'
-                        : 'border-transparent text-gray-500 hover:text-gray-300'
-                    }`}
-                  >
-                    QR Code (Computador)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConnectionMode('pairing');
-                      setErrorMessage('');
-                    }}
-                    className={`flex-1 pb-2.5 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
-                      connectionMode === 'pairing'
-                        ? 'border-teal-500 text-teal-400'
-                        : 'border-transparent text-gray-500 hover:text-gray-300'
-                    }`}
-                  >
-                    Conexão Direta (Celular)
-                  </button>
+                <div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-blue-950/60 border border-blue-800/60 text-blue-300 text-[11px] font-bold uppercase tracking-wider mb-2">
+                    API Oficial da Meta • Coexistence
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white">
+                    Conecte o WhatsApp Business da Clínica
+                  </h3>
+                  <p className="text-gray-400 text-xs sm:text-sm mt-2 leading-relaxed">
+                    Autorize sua conta oficial diretamente com a <strong className="text-blue-300">Meta</strong>. Você continua usando o app WhatsApp Business normalmente no celular da clínica!
+                  </p>
                 </div>
 
                 {errorMessage && (
-                  <div className="w-full bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl mb-4 text-xs font-semibold text-left flex items-start space-x-2 animate-fade-in">
+                  <div className="w-full bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl text-xs font-semibold text-left flex items-start space-x-2 animate-fade-in">
                     <CheckCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
                     <span>{errorMessage}</span>
                   </div>
                 )}
 
-                {connectionMode === 'qr' ? (
-                  <>
-                    <p className="text-gray-400 text-xs sm:text-sm mb-4 px-2">
-                      No WhatsApp da clínica, abra <strong className="text-white">Aparelhos Conectados</strong> e escaneie o código abaixo:
-                    </p>
+                <div className="w-full bg-[#181a1f] border border-blue-900/40 p-4 rounded-2xl text-left text-xs text-gray-300 space-y-2">
+                  <div className="flex items-center gap-2 text-blue-300 font-bold">
+                    <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
+                    <span>Como funciona em 3 cliques:</span>
+                  </div>
+                  <p>1. Clique no botão azul abaixo e faça login com a conta Facebook/Meta da clínica.</p>
+                  <p>2. Selecione ou vincule o <strong className="text-white">WhatsApp Business</strong> da clínica.</p>
+                  <p>3. Confirme a autorização e sua secretária entra no ar imediatamente!</p>
+                </div>
 
-                    <div className="bg-white p-3.5 rounded-xl shadow-inner mb-2.5 relative min-h-[210px] min-w-[210px] flex items-center justify-center">
-                      {qrLoading || !qrBase64 ? (
-                        <div className="flex flex-col items-center justify-center text-gray-500">
-                          <RefreshCw className="w-8 h-8 animate-spin mb-2 text-teal-600" />
-                          <span className="text-sm font-semibold">Gerando novo código...</span>
-                        </div>
-                      ) : (
-                        <img src={qrBase64} alt="WhatsApp QR Code" className="w-[196px] h-[196px]" />
-                      )}
-                    </div>
+                <MetaEmbeddedSignupButton
+                  label="Conectar WhatsApp Business (Meta Oficial)"
+                  loadingLabel="Vinculando conta oficial Meta..."
+                  onSuccess={handleMetaOnboardSuccess}
+                  onError={msg => setErrorMessage(msg)}
+                  className="w-full py-4 px-6 bg-gradient-to-r from-[#0081FB] to-[#0064E0] hover:from-[#168BFF] hover:to-[#0057C8] disabled:opacity-50 text-white font-extrabold text-sm sm:text-base rounded-xl transition-all shadow-xl shadow-blue-950/50 flex items-center justify-center gap-2.5 cursor-pointer"
+                />
 
-                    <div className="flex items-center justify-center gap-3 mb-4">
-                      <p className="text-[11px] text-gray-500 italic">
-                        Atualização automática a cada 20s
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleRefreshQr(true)}
-                        disabled={qrLoading}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-400 hover:text-teal-300 bg-teal-500/10 border border-teal-500/25 px-2.5 py-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <RefreshCw className={`w-3 h-3 ${qrLoading ? 'animate-spin' : ''}`} />
-                        <span>Gerar novo QR Code</span>
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-gray-400 text-xs sm:text-sm mb-4 px-2">
-                      Confira o WhatsApp da clínica (com 55 + DDD) para gerar o código de 8 dígitos:
-                    </p>
-
-                    <div className="w-full space-y-3 mb-4">
-                      <div className="flex gap-2">
-                        <input
-                          ref={pairingPhoneInputRef}
-                          type="text"
-                          value={pairingPhone}
-                          onChange={e => setPairingPhone(e.target.value)}
-                          placeholder="Ex: 5511999999999"
-                          className="flex-1 bg-[#181a1f] border border-gray-800 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-teal-500 text-center text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleGeneratePairingCode}
-                          disabled={pairingLoading || !pairingPhone}
-                          className="px-5 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap flex items-center justify-center text-sm"
-                        >
-                          {pairingLoading ? <RefreshCw className="w-5 h-5 animate-spin" /> : 'Gerar Código'}
-                        </button>
-                      </div>
-
-                      {pairingCode ? (
-                        <div className="bg-[#181a1f] border border-teal-500/30 p-4 rounded-2xl text-center space-y-3 animate-fade-in">
-                          <span className="text-[11px] text-gray-400 uppercase tracking-widest block font-bold">
-                            Código de Conexão
-                          </span>
-                          <div className="text-2xl sm:text-3xl font-extrabold text-teal-400 tracking-wider font-mono select-all bg-[#0c0d0e] py-2.5 rounded-xl border border-[#27272a] shadow-inner">
-                            {pairingCode}
-                          </div>
-                          <div className="text-left text-xs text-gray-300 space-y-1.5 pt-2 border-t border-gray-800">
-                            <p className="font-semibold text-white">No WhatsApp do celular:</p>
-                            <p>
-                              1. Vá em <strong className="text-white">Aparelhos Conectados</strong> &gt;{' '}
-                              <strong className="text-white">Conectar um aparelho</strong>.
-                            </p>
-                            <p>
-                              2. Toque em <strong className="text-white">Conectar com número de telefone</strong> e digite o código acima.
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="bg-[#181a1f]/50 border border-dashed border-[#27272a] p-5 rounded-xl text-center text-xs text-gray-500">
-                          Clique em &quot;Gerar Código&quot; para exibir a chave de 8 dígitos.
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                {/* CARD ÚNICO COMPACTO (2 LEMBRETES RÁPIDOS DE 1 LINHA CADA) */}
+                {/* CARD ÚNICO COMPACTO (2 LEMBRETES RÁPIDOS) */}
                 <div className="bg-amber-500/10 border border-amber-500/20 px-3.5 py-2.5 rounded-xl text-left w-full space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -2970,7 +2765,7 @@ function ConfigurarFormContent() {
                     • <strong className="text-amber-300">Desative mensagens automáticas</strong> do WhatsApp Business (Saudação/Ausência) e outros robôs.
                   </p>
                   <p className="text-[11px] text-amber-100/85 leading-snug">
-                    • <strong className="text-amber-300">Não faça disparos em massa (spam)</strong> neste chip para evitar bloqueios pelo WhatsApp.
+                    • <strong className="text-amber-300">Não faça disparos em massa (spam)</strong> para manter a qualidade verde na Meta.
                   </p>
                 </div>
               </div>

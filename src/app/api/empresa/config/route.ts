@@ -316,7 +316,16 @@ export async function POST(request: Request) {
 
         // Localizar registro existente por telefone (com ou sem 55), por e-mail ou por nome exato da clínica
         const normOwnerEmail = norm(ownerEmail).toLowerCase();
-        existing = (allRows || []).find((r: any) => {
+        const SYSTEM_EMAIL = '__system_meta_channels__@internal.atendimentoiaclinicas.tech';
+        const clientRows = (allRows || []).filter((r: any) => {
+          if (r.email === SYSTEM_EMAIL) return false;
+          try {
+            const p = typeof r.dados_completos_json === 'string' ? JSON.parse(r.dados_completos_json) : r.dados_completos_json;
+            if (p?.is_system_config === true) return false;
+          } catch {}
+          return true;
+        });
+        existing = clientRows.find((r: any) => {
           const rDigits = normDigits(r.telefone_principal);
           if (rDigits && cleanPhone && (rDigits === cleanPhone || rDigits.endsWith(cleanPhone) || cleanPhone.endsWith(rDigits))) return true;
           if (normOwnerEmail && norm(r.email).toLowerCase() === normOwnerEmail) return true;
@@ -333,8 +342,9 @@ export async function POST(request: Request) {
             if ((!payload.googleTokens || payload.googleTokens === null) && parsed.googleTokens && !payload.forceDisconnect) {
               payload.googleTokens = parsed.googleTokens;
             }
-            // PRESERVE METADADOS DA STRIPE E CONTROLE DE CICLO DE VIDA (nunca perder vínculo ao editar cadastro!)
+            // PRESERVE METADADOS DA STRIPE, META CLOUD API E CONTROLE DE CICLO DE VIDA (nunca perder vínculo ao editar cadastro!)
             const stripeKeys = [
+              'meta_whatsapp',
               'stripe_customer_id',
               'stripe_subscription_id',
               'stripe_status',
@@ -487,17 +497,23 @@ export async function POST(request: Request) {
             else { supabaseStatus = 'Sucesso (Atualizado)'; console.log("OK. Cliente atualizado na tabela CLIENTES ATENDIMENTO IA SITE"); }
           } else {
             // Insere
-            let { error: insertError } = await supabaseAdmin
+            let { data: insertedRows, error: insertError } = await supabaseAdmin
               .from('CLIENTES ATENDIMENTO IA SITE')
-              .insert([payloadDB]);
+              .insert([payloadDB])
+              .select('id');
               
             if (insertError && (insertError.message.includes('dados_completos_json') || insertError.message.includes('email'))) {
                delete payloadDB.dados_completos_json; delete payloadDB.email;
-               const retry = await supabaseAdmin.from('CLIENTES ATENDIMENTO IA SITE').insert([payloadDB]);
+               const retry = await supabaseAdmin.from('CLIENTES ATENDIMENTO IA SITE').insert([payloadDB]).select('id');
                insertError = retry.error;
+               insertedRows = retry.data;
             }
             if (insertError) { supabaseStatus = 'Erro insert: ' + insertError.message; }
-            else { supabaseStatus = 'Sucesso (Inserido)'; console.log("OK. Novo cliente inserido na tabela CLIENTES ATENDIMENTO IA SITE"); }
+            else {
+              if (insertedRows && insertedRows[0]) existing = { id: insertedRows[0].id };
+              supabaseStatus = 'Sucesso (Inserido)';
+              console.log("OK. Novo cliente inserido na tabela CLIENTES ATENDIMENTO IA SITE");
+            }
           }
         }
 
@@ -624,156 +640,24 @@ export async function POST(request: Request) {
       }
     }
 
-    // 4. Criação de Instância na Evolution API
-    const evoUrl = process.env.EVOLUTION_API_URL || 'https://api-whatsapp.atendimentoiaclinicas.tech';
-    const evoKey = process.env.EVOLUTION_API_KEY || 'atendimentoia_mestre_evolution_2026';
-    let evolutionStatus = 'Não Tentou';
-    let evolutionQrCode = '';
-
-    try {
-      const instanceName = (whatsappClinica || '123456789').replace(/\D/g, '') || 'NumeroDeTestes'; 
-
-      // Se for alteração de cadastro e o número mudou, desconectar e deletar o número antigo na Evolution API
-      const oldCandidates = new Set<string>();
-      if (previousDraft?.clinica?.whatsappClinica) {
-        oldCandidates.add(String(previousDraft.clinica.whatsappClinica).replace(/\D/g, ''));
-      }
-      if (existing?.telefone_principal) {
-        oldCandidates.add(String(existing.telefone_principal).replace(/\D/g, ''));
-      }
-
-      for (const oldNum of oldCandidates) {
-        if (oldNum && oldNum !== instanceName) {
-          try {
-            console.log(`[config] Detectada mudança de número. Desconectando instância antiga: ${oldNum}`);
-            await fetch(`${evoUrl}/instance/logout/${oldNum}`, {
-              method: 'DELETE',
-              headers: { 'apikey': evoKey }
-            });
-            await fetch(`${evoUrl}/instance/delete/${oldNum}`, {
-              method: 'DELETE',
-              headers: { 'apikey': evoKey }
-            });
-          } catch (oldErr) {
-            console.warn(`[config] Aviso ao limpar instância antiga ${oldNum}:`, oldErr);
-          }
-        }
-      }
-      
-      // Verificar se a instância já existe: se já estiver conectada ('open'), não derrubar;
-      // se estiver desconectada ou com erro 401/device_removed (sessão zumbi), deletar para recriar limpa!
-      let alreadyConnected = false;
-      let shouldRecreate = true;
-
-      try {
-        const listRes = await fetch(`${evoUrl}/instance/fetchInstances`, {
-          headers: { 'apikey': evoKey },
-          cache: 'no-store'
-        });
-        if (listRes.ok) {
-          const instances = await listRes.json();
-          if (Array.isArray(instances)) {
-            const curInst = instances.find((i: any) => i.name === instanceName);
-            if (curInst) {
-              const st = String(curInst.connectionStatus || '').toLowerCase();
-              if (st === 'open' || st === 'connected') {
-                alreadyConnected = true;
-                shouldRecreate = false;
-                evolutionStatus = 'Conectado';
-              } else {
-                // Instância existe mas está desconectada/zumbi (ex: 401 device_removed): deletar antes de recriar limpa
-                console.log(`[config] Instância ${instanceName} desconectada (status=${st}, reason=${curInst.disconnectionReasonCode}). Resetando para gerar QR limpo...`);
-                await fetch(`${evoUrl}/instance/delete/${instanceName}`, {
-                  method: 'DELETE',
-                  headers: { 'apikey': evoKey }
-                });
-                await new Promise(r => setTimeout(r, 900));
-                shouldRecreate = true;
-              }
-            }
-          }
-        }
-      } catch (checkErr) {
-        console.warn('[config] Aviso ao checar estado da instância na Evolution:', checkErr);
-      }
-
-      if (shouldRecreate) {
-        const evoRes = await fetch(`${evoUrl}/instance/create`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': evoKey
-          },
-          body: JSON.stringify({
-            instanceName: instanceName,
-            qrcode: true,
-            integration: "WHATSAPP-BAILEYS",
-            rejectCall: true,
-            msgCall: "",
-            groupsIgnore: true,
-            alwaysOnline: true,
-            readMessages: true,
-            readStatus: false,
-            syncFullHistory: false,
-            webhook: {
-              enabled: true,
-              url: "https://n8n.atendimentoiaclinicas.tech/webhook/demonstracao-webhook",
-              byEvents: false,
-              base64: false,
-              events: ["MESSAGES_UPSERT", "CALL"]
-            }
-          })
-        });
-
-        if (evoRes.ok) {
-          const evoData = await evoRes.json();
-          evolutionStatus = 'Sucesso';
-          if (evoData.qrcode && evoData.qrcode.base64) {
-            evolutionQrCode = evoData.qrcode.base64;
-          } else if (evoData.base64) {
-            evolutionQrCode = evoData.base64;
-          }
-        } else {
-          evolutionStatus = `Falha: ${evoRes.statusText}`;
-        }
-
-        if (!evolutionQrCode) {
-          for (let attempt = 0; attempt < 2 && !evolutionQrCode; attempt++) {
-            await new Promise(r => setTimeout(r, 900));
-            try {
-              const connectRes = await fetch(`${evoUrl}/instance/connect/${instanceName}`, {
-                headers: { 'apikey': evoKey },
-                cache: 'no-store'
-              });
-              if (connectRes.ok) {
-                const connectData = await connectRes.json();
-                if (connectData.base64) {
-                  evolutionQrCode = connectData.base64;
-                } else if (connectData.qrcode && connectData.qrcode.base64) {
-                  evolutionQrCode = connectData.qrcode.base64;
-                }
-              }
-            } catch (eConnect) {
-              console.error('Erro connect Evolution:', eConnect);
-            }
-          }
-        }
-      }
-
-      if (alreadyConnected) {
-        evolutionStatus = 'JaConectado';
-      }
-    } catch (err: any) {
-      evolutionStatus = `Crash: ${err.message}`;
-    }
+    // 4. Status da Conexão Oficial Meta Cloud API (Substituiu o QR Code legado da Evolution API)
+    const metaConnected = Boolean(
+      payload?.meta_whatsapp?.provider === 'meta_cloud' &&
+      payload?.meta_whatsapp?.phone_number_id
+    );
 
     return NextResponse.json({
       success: true,
       message: 'Configurações salvas com sucesso',
+      clinicaId: existing?.id ? String(existing.id) : null,
+      ownerEmail,
       webhookStatus: n8nStatus,
       supabaseStatus: supabaseStatus,
-      evolutionStatus: evolutionStatus,
-      evolutionQrCode: evolutionQrCode
+      whatsappProvider: 'meta_cloud',
+      metaAlreadyConnected: metaConnected,
+      metaDisplayPhone: payload?.meta_whatsapp?.display_phone || '',
+      evolutionStatus: metaConnected ? 'JaConectado' : 'AguardandoMeta',
+      evolutionQrCode: ''
     }, { status: 200 });
 
   } catch (error: any) {

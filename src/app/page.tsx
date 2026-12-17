@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Logo from '@/components/Logo';
+import MetaIcon from '@/components/MetaIcon';
 import { 
   Phone, 
   Calendar, 
@@ -31,7 +32,6 @@ import {
   Camera,
   Mic,
   Zap,
-  QrCode,
   MousePointerClick
 } from 'lucide-react';
 import Link from 'next/link';
@@ -682,21 +682,21 @@ export default function LandingPage() {
             </div>
 
             {/* Passo 3 */}
-            <div className="bg-white rounded-3xl p-8 shadow-xl border border-slate-200/80 hover:border-teal-300 transition-all hover:-translate-y-1.5 duration-300 flex flex-col justify-between relative">
+            <div className="bg-white rounded-3xl p-8 shadow-xl border border-slate-200/80 hover:border-blue-300 transition-all hover:-translate-y-1.5 duration-300 flex flex-col justify-between relative">
               <div>
                 <div className="flex items-center justify-between mb-6">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md">
-                    <QrCode className="w-7 h-7" />
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0081FB] to-[#0064E0] flex items-center justify-center text-white shadow-md">
+                    <MetaIcon className="w-8 h-8" />
                   </div>
-                  <span className="px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-xs uppercase tracking-wider border border-emerald-200">
-                    Passo 3 • 30 seg
+                  <span className="px-3.5 py-1.5 rounded-full bg-blue-50 text-[#0064E0] font-extrabold text-xs uppercase tracking-wider border border-blue-200">
+                    Passo 3 • API Oficial Meta
                   </span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 mb-3">
-                  Leia o QR Code do WhatsApp
+                  Conecte via API Oficial da Meta
                 </h3>
                 <p className="text-slate-600 leading-relaxed font-medium text-base">
-                  Escaneie o código na tela e <strong className="text-emerald-700">pronto!</strong> Sua secretária entra no ar imediatamente, respondendo pacientes e agendando consultas 24h por dia.
+                  Autorize a conexão oficial da <strong className="text-[#0064E0]">Meta</strong> com o <strong className="text-slate-800">WhatsApp Business</strong> da clínica em poucos cliques — mantendo o app ativo no celular, com estabilidade oficial 24h por dia.
                 </p>
               </div>
             </div>

@@ -32,52 +32,84 @@ export async function GET() {
 
     // 2. Buscar todos os dados integrados do painel
     let dashboardData = await getDashboardData(user.id);
+    let clinicaId: string | null = null;
+    let metaWhatsapp: {
+      provider: string;
+      phoneNumberId: string;
+      displayPhone: string;
+      verifiedName: string;
+      coexistence: boolean;
+    } | null = null;
 
-    // Fallback Supabase: Se não houver dados no banco local, busca a clínica salva no Supabase
-    if (!dashboardData || !dashboardData.empresa) {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-      const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+    const SYSTEM_EMAIL = '__system_meta_channels__@internal.atendimentoiaclinicas.tech';
 
-      if (supabaseUrl && supabaseServiceKey) {
-        try {
-          const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
-          const { data: clinics } = await supabaseAdmin
-            .from('CLIENTES ATENDIMENTO IA SITE')
-            .select('*')
-            .order('id', { ascending: false })
-            .limit(1);
+    if (supabaseUrl && supabaseServiceKey) {
+      try {
+        const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+        const { data: clinics } = await supabaseAdmin
+          .from('CLIENTES ATENDIMENTO IA SITE')
+          .select('*')
+          .eq('email', user.email)
+          .neq('email', SYSTEM_EMAIL)
+          .order('id', { ascending: false })
+          .limit(1);
 
-          if (clinics && clinics.length > 0) {
-            const c = clinics[0];
-            dashboardData = {
-              empresa: {
-                id: String(c.id),
-                nome_empresa: c.nome_clinica || 'Minha Clínica',
-                cnpj: '00.000.000/0001-00',
-                nome_empresario: 'Doutor(a)',
-                cpf: '000.000.000-00',
-                nicho: 'Médico'
-              },
-              suporte: {
-                dias_funcionamento: 'seg,ter,qua,qui,sex',
-                horario_funcionamento: '08:00 - 18:00',
-                endereco: c.endereco || 'Endereço da Clínica',
-                whatsapp_empresa: c.telefone_principal || '',
-                telefone_suporte: c.telefone_principal || ''
-              },
-              agendamento: {
-                usa_whatsapp: true,
-                usa_google_calendar: false,
-                whatsapp_agendamento: c.telefone_principal || ''
-              },
-              venda: { link_pagamento: '', chave_pix: '' },
-              servicos: c.especialistas ? [{ servico: c.especialistas, valor: 0 }] : [],
-              googleIntegration: null
-            };
+        const c = clinics && clinics.length > 0 ? clinics[0] : null;
+        if (c) {
+          let parsedJson: any = {};
+          try {
+            parsedJson = typeof c.dados_completos_json === 'string'
+              ? JSON.parse(c.dados_completos_json)
+              : (c.dados_completos_json || {});
+          } catch {}
+
+          if (!parsedJson.is_system_config && !parsedJson.is_deleted) {
+            clinicaId = String(c.id);
+            if (parsedJson?.meta_whatsapp?.provider === 'meta_cloud' && parsedJson?.meta_whatsapp?.phone_number_id) {
+              metaWhatsapp = {
+                provider: 'meta_cloud',
+                phoneNumberId: String(parsedJson.meta_whatsapp.phone_number_id),
+                displayPhone: String(parsedJson.meta_whatsapp.display_phone || ''),
+                verifiedName: String(parsedJson.meta_whatsapp.verified_name || ''),
+                coexistence: Boolean(parsedJson.meta_whatsapp.coexistence)
+              };
+            }
+
+            if (!dashboardData || !dashboardData.empresa) {
+              dashboardData = {
+                empresa: {
+                  id: String(c.id),
+                  nome_empresa: c.nome_clinica || parsedJson?.clinica?.nomeClinica || 'Minha Clínica',
+                  cnpj: '00.000.000/0001-00',
+                  nome_empresario: parsedJson?.clinica?.nomeEmpresario || 'Doutor(a)',
+                  cpf: '000.000.000-00',
+                  nicho: parsedJson?.clinica?.tipoClinica || 'Médico'
+                },
+                suporte: {
+                  dias_funcionamento: 'seg,ter,qua,qui,sex',
+                  horario_funcionamento: '08:00 - 18:00',
+                  endereco: c.endereco || parsedJson?.clinica?.endereco || 'Endereço da Clínica',
+                  whatsapp_empresa: metaWhatsapp?.displayPhone || c.telefone_principal || parsedJson?.clinica?.whatsappClinica || '',
+                  telefone_suporte: parsedJson?.integracoes?.whatsappHumano || c.telefone_principal || ''
+                },
+                agendamento: {
+                  usa_whatsapp: true,
+                  usa_google_calendar: Boolean(parsedJson?.googleTokens?.access_token),
+                  whatsapp_agendamento: parsedJson?.integracoes?.whatsappReceberAgendamento || c.telefone_principal || ''
+                },
+                venda: { link_pagamento: '', chave_pix: '' },
+                servicos: c.especialistas ? [{ servico: c.especialistas, valor: 0 }] : [],
+                googleIntegration: parsedJson?.googleTokens?.email
+                  ? { google_email: parsedJson.googleTokens.email }
+                  : null
+              };
+            }
           }
-        } catch (err) {
-          console.error("Erro ao buscar Supabase fallback no dashboard:", err);
         }
+      } catch (err) {
+        console.error('Erro ao buscar Supabase no dashboard:', err);
       }
     }
 
@@ -94,6 +126,9 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       data: {
+        clinicaId,
+        ownerEmail: user.email,
+        metaWhatsapp,
         empresa: dashboardData.empresa,
         suporte: dashboardData.suporte,
         agendamento: dashboardData.agendamento,
