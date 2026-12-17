@@ -56,7 +56,7 @@ export async function GET(request: Request) {
           emailAdmin: '',
           whatsappClinica: '',
           especialistas: [{ nome: '', especialidade: '' }],
-          opcoesAgendamento: { whatsapp: true, calendar: false },
+          opcoesAgendamento: { whatsapp: true, calendar: true },
           emailCalendar: '',
           whatsappHumano: '',
           whatsappReceberAgendamento: '',
@@ -142,12 +142,18 @@ export async function GET(request: Request) {
 
     let hasGoogleTokens = false;
     let existingGoogleTokens = null;
+    let metaConnected = false;
+    let metaDisplayPhone = '';
     try {
       if (siteClinic && siteClinic.dados_completos_json) {
         const parsed = typeof siteClinic.dados_completos_json === 'string' ? JSON.parse(siteClinic.dados_completos_json) : siteClinic.dados_completos_json;
         if (parsed.googleTokens) {
            hasGoogleTokens = true;
            existingGoogleTokens = parsed.googleTokens;
+        }
+        if (parsed?.meta_whatsapp?.provider === 'meta_cloud' && parsed?.meta_whatsapp?.phone_number_id) {
+           metaConnected = true;
+           metaDisplayPhone = String(parsed.meta_whatsapp.display_phone || '');
         }
       }
     } catch(e) {}
@@ -163,15 +169,17 @@ export async function GET(request: Request) {
       emailAdmin: savedPayload?.ownerEmail || siteClinic?.email || emailToUse || '',
       whatsappClinica,
       especialistas: especialistasArr,
-      opcoesAgendamento: savedPayload?.integracoes?.opcoesAgendamento || {
-        whatsapp: dashboardData?.agendamento?.usa_whatsapp ?? true,
-        calendar: dashboardData?.agendamento?.usa_google_calendar ?? false
+      opcoesAgendamento: {
+        whatsapp: true,
+        calendar: true
       },
       emailCalendar: savedPayload?.integracoes?.emailCalendar || '',
       whatsappHumano,
       whatsappReceberAgendamento,
       googleConnected: hasGoogleTokens,
       googleTokens: existingGoogleTokens,
+      metaConnected,
+      metaDisplayPhone,
       tempoConsulta,
       valorConsulta,
       prazoRetorno,

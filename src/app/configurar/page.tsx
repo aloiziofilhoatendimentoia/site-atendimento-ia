@@ -461,7 +461,9 @@ function ConfigurarFormContent() {
         if (Array.isArray(parsed.especialistas) && parsed.especialistas.length > 0) {
           setEspecialistas(parsed.especialistas);
         }
-        if (parsed.opcoesAgendamento) setOpcoesAgendamento(parsed.opcoesAgendamento);
+        if (parsed.opcoesAgendamento) {
+          setOpcoesAgendamento({ whatsapp: true, calendar: true });
+        }
         if (parsed.emailCalendar) setEmailCalendar(parsed.emailCalendar);
         if (parsed.whatsappHumano) setWhatsappHumano(parsed.whatsappHumano);
         if (parsed.whatsappReceberAgendamento) setWhatsappReceberAgendamento(parsed.whatsappReceberAgendamento);
@@ -547,6 +549,8 @@ function ConfigurarFormContent() {
               }
               if (ob.googleConnected !== undefined) setGoogleConnected(ob.googleConnected);
               if (ob.googleTokens) setGoogleTokens(ob.googleTokens);
+              if (ob.metaConnected) setIsConnected(true);
+              if (ob.metaDisplayPhone) setMetaConnectedPhone(ob.metaDisplayPhone);
             }
           }
         })
@@ -1431,25 +1435,19 @@ function ConfigurarFormContent() {
                     </div>
                   </div>
 
-                  <div className="p-4 bg-[#14181d] border border-amber-500/30 rounded-2xl relative overflow-hidden shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <label className="text-sm font-bold text-teal-400 flex items-center gap-1.5">
-                        <MessageCircle className="w-4 h-4 text-teal-400 inline" />
-                        WhatsApp Oficial da Clínica *
-                      </label>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                        ⚠️ Use número já ativo
-                      </span>
-                    </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                      WhatsApp Oficial da Clínica *
+                    </label>
                     <input
                       type="text"
                       value={whatsappClinica}
                       onChange={e => setWhatsappClinica(e.target.value)}
                       placeholder="(11) 99999-9999"
-                      className="w-full bg-[#181a1f] border border-gray-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-teal-500 transition-colors font-medium text-sm"
+                      className="w-full bg-[#181a1f] border border-gray-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-teal-500 transition-colors"
                     />
-                    <p className="text-[11px] text-amber-200/80 mt-2 leading-relaxed">
-                      💡 Evite chips comprados hoje (sem histórico), pois a Meta pode restringir números recém-ativados.
+                    <p className="text-xs text-gray-500 mt-1.5">
+                      Número WhatsApp Business que será conectado à API Oficial da Meta.
                     </p>
                   </div>
 
@@ -1973,43 +1971,65 @@ function ConfigurarFormContent() {
                   />
                 </div>
 
-                {/* Login Google Agenda */}
-                {opcoesAgendamento.calendar && (
-                  <div className="bg-[#181a1f] p-6 rounded-2xl border border-blue-900/40">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-                      <div>
-                        <h4 className="font-bold text-white mb-1 flex items-center">
-                          <img
-                            src="/google-agenda.svg"
-                            className="w-5 h-5 mr-2 rounded object-contain"
-                            alt="Google Agenda"
-                          />
-                          Conectar Google Agenda *
-                        </h4>
-                        <p className="text-xs text-gray-400">
-                          Com 1 clique, autorize a IA a verificar horários livres, marcar e reagendar consultas automaticamente.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleGoogleLogin}
-                        className={`px-6 py-3 rounded-xl font-bold transition-all flex items-center space-x-2 shrink-0 cursor-pointer ${
-                          googleConnected
-                            ? 'bg-blue-600/20 text-blue-400 border border-blue-500/50'
-                            : 'bg-white text-gray-900 hover:bg-gray-100'
-                        }`}
-                      >
-                        {googleConnected ? (
-                          <>
-                            <CheckCircle className="w-5 h-5" /> <span>Google Agenda Conectado</span>
-                          </>
-                        ) : (
-                          <span>Fazer Login no Google</span>
+                {/* Login Google Agenda (sempre visível na Etapa 2) */}
+                <div className="bg-[#181a1f] p-6 rounded-2xl border border-blue-900/40">
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div>
+                      <h4 className="font-bold text-white mb-1 flex items-center">
+                        <img
+                          src="/google-agenda.svg"
+                          className="w-5 h-5 mr-2 rounded object-contain"
+                          alt="Google Agenda"
+                        />
+                        Conectar Google Agenda *
+                      </h4>
+                      <p className="text-xs text-gray-400">
+                        Com 1 clique, autorize a IA a verificar horários livres, marcar e reagendar consultas automaticamente.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      className={`px-6 py-3 rounded-xl font-bold transition-all flex items-center space-x-2 shrink-0 cursor-pointer ${
+                        googleConnected
+                          ? 'bg-blue-600/20 text-blue-400 border border-blue-500/50'
+                          : 'bg-white text-gray-900 hover:bg-gray-100'
+                      }`}
+                    >
+                      {googleConnected ? (
+                        <>
+                          <CheckCircle className="w-5 h-5" /> <span>Google Agenda Conectado</span>
+                        </>
+                      ) : (
+                        <span>Fazer Login no Google</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Aviso claro sobre Conexão Oficial Meta (ativada ao concluir a Etapa 4) */}
+                <div className="bg-[#181a1f] p-5 rounded-2xl border border-[#0081FB]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0081FB] to-[#0064E0] text-white flex items-center justify-center shrink-0 shadow">
+                      <MetaIcon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                        <span>Conexão Oficial Meta (WhatsApp Business)</span>
+                        {isConnected && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            Conectado
+                          </span>
                         )}
-                      </button>
+                      </h4>
+                      <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
+                        {isConnected
+                          ? `WhatsApp Business oficial já vinculado (${metaConnectedPhone || whatsappClinica}). Você pode editar seus dados normalmente.`
+                          : 'A autorização oficial da Meta (Coexistence, mantendo o app no celular) abrirá automaticamente ao clicar em "Finalizar e Ligar IA" na Etapa 4, já com seus dados pré-preenchidos.'}
+                      </p>
                     </div>
                   </div>
-                )}
+                </div>
 
                 {/* WhatsApp Humano */}
                 <div className="bg-[#181a1f] p-6 rounded-2xl border border-[#27272a] space-y-3">
