@@ -638,7 +638,8 @@ function ConfigurarFormContent() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        code: payload.code,
+        code: payload.code || '',
+        accessToken: payload.accessToken || '',
         wabaId: payload.wabaId || '',
         phoneNumberId: payload.phoneNumberId || '',
         clinicaId: savedClinicaId || '',
@@ -2750,6 +2751,12 @@ function ConfigurarFormContent() {
                 <MetaEmbeddedSignupButton
                   label="Conectar WhatsApp Business (Meta Oficial)"
                   loadingLabel="Vinculando conta oficial Meta..."
+                  prefill={{
+                    businessName: nomeClinica,
+                    email: savedOwnerEmail || emailAdmin,
+                    website: 'https://atendimentoiaclinicas.tech',
+                    phone: whatsappClinica
+                  }}
                   onSuccess={handleMetaOnboardSuccess}
                   onError={msg => setErrorMessage(msg)}
                   className="w-full py-4 px-6 bg-gradient-to-r from-[#0081FB] to-[#0064E0] hover:from-[#168BFF] hover:to-[#0057C8] disabled:opacity-50 text-white font-extrabold text-sm sm:text-base rounded-xl transition-all shadow-xl shadow-blue-950/50 flex items-center justify-center gap-2.5 cursor-pointer"

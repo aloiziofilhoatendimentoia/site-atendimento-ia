@@ -253,7 +253,8 @@ export default function DashboardPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        code: payload.code,
+        code: payload.code || '',
+        accessToken: payload.accessToken || '',
         wabaId: payload.wabaId || '',
         phoneNumberId: payload.phoneNumberId || '',
         clinicaId: data?.clinicaId || '',
@@ -822,6 +823,12 @@ export default function DashboardPage() {
                   <MetaEmbeddedSignupButton
                     label="Conectar com a Meta (WhatsApp Business)"
                     loadingLabel="Finalizando conexão oficial..."
+                    prefill={{
+                      businessName: data?.empresa?.nome_empresa || '',
+                      email: data?.ownerEmail || email || '',
+                      website: 'https://atendimentoiaclinicas.tech',
+                      phone: data?.suporte?.whatsapp_empresa || ''
+                    }}
                     onSuccess={handleMetaReconnectSuccess}
                     onError={msg => setReconnectError(msg)}
                     className="w-full inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#0081FB] to-[#0064E0] hover:from-[#168BFF] hover:to-[#0057C8] disabled:opacity-50 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl shadow-lg shadow-blue-950/50 transition-all cursor-pointer"

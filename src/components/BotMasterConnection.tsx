@@ -54,7 +54,8 @@ export default function BotMasterConnection() {
       body: JSON.stringify({
         action: 'onboard',
         targetType,
-        code: payload.code,
+        code: payload.code || '',
+        accessToken: payload.accessToken || '',
         wabaId: payload.wabaId || '',
         phoneNumberId: payload.phoneNumberId || '',
         coexistence: targetType === 'giovanna'
@@ -215,6 +216,12 @@ export default function BotMasterConnection() {
             <MetaEmbeddedSignupButton
               label={gio?.provider === 'meta_cloud' ? 'Reconectar Giovanna via Meta' : 'Conectar Giovanna na Meta (Coexistence)'}
               loadingLabel="Conectando Giovanna..."
+              prefill={{
+                businessName: 'Atendimento IA Clínicas',
+                email: 'atendimentoia35@gmail.com',
+                website: 'https://atendimentoiaclinicas.tech',
+                phone: '5581995462240'
+              }}
               onSuccess={payload => handleMetaOnboard('giovanna', payload)}
               onError={msg => setFeedback({ ok: false, text: msg })}
               className="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#0081FB] to-[#0064E0] hover:from-[#168BFF] hover:to-[#0057C8] disabled:opacity-50 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer"
@@ -277,6 +284,12 @@ export default function BotMasterConnection() {
             <MetaEmbeddedSignupButton
               label="Reconectar via Meta"
               loadingLabel="Reconectando..."
+              prefill={{
+                businessName: 'Atendimento IA Clínicas',
+                email: 'atendimentoia35@gmail.com',
+                website: 'https://atendimentoiaclinicas.tech',
+                phone: '5581997183951'
+              }}
               onSuccess={payload => handleMetaOnboard('demo', payload)}
               onError={msg => setFeedback({ ok: false, text: msg })}
               className="inline-flex items-center justify-center gap-2 bg-[#18181b] hover:bg-[#27272a] border border-[#3f3f46] disabled:opacity-50 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer"

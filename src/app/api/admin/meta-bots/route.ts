@@ -68,7 +68,8 @@ export async function POST(req: Request) {
     if (action === 'onboard') {
       const targetType = body.targetType === 'demo' ? 'demo' : 'giovanna';
       const code = String(body.code || '').trim();
-      if (!code) {
+      const accessToken = String(body.accessToken || '').trim();
+      if (!code && !accessToken) {
         return NextResponse.json({ error: 'Código de autorização da Meta não recebido.' }, { status: 400 });
       }
 
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           code,
+          access_token: accessToken,
           waba_id: body.wabaId || '',
           phone_number_id: body.phoneNumberId || '',
           target_type: targetType,

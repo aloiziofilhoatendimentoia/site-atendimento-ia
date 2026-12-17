@@ -8,11 +8,11 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-  Link2,
   ShieldCheck,
   Sparkles,
   AlertCircle
 } from 'lucide-react';
+import MetaEmbeddedSignupButton, { MetaSignupPayload } from '@/components/MetaEmbeddedSignupButton';
 
 interface MetaTemplate {
   id: string;
@@ -50,14 +50,13 @@ export default function MetaCloudAdminPanel() {
     graphVersion: 'v25.0'
   });
   const [templates, setTemplates] = useState<MetaTemplate[]>([]);
-  const [sdkReady, setSdkReady] = useState(false);
 
   // Embedded Signup state
-  const [signupResult, setSignupResult] = useState<{
-    code?: string;
+  const [signupFeedback, setSignupFeedback] = useState<{
+    ok: boolean;
+    text: string;
     wabaId?: string;
     phoneNumberId?: string;
-    event?: string;
   } | null>(null);
 
   // Envio de mensagem oficial (whatsapp_business_messaging)
@@ -83,51 +82,6 @@ export default function MetaCloudAdminPanel() {
     loadMetaData();
   }, []);
 
-  useEffect(() => {
-    // Escuta o retorno oficial do Embedded Signup (Coexistence)
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
-      try {
-        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (data?.type === 'WA_EMBEDDED_SIGNUP') {
-          setSignupResult(prev => ({
-            ...prev,
-            event: data.event,
-            wabaId: data.data?.waba_id || prev?.wabaId,
-            phoneNumberId: data.data?.phone_number_id || prev?.phoneNumberId
-          }));
-        }
-      } catch {}
-    };
-    window.addEventListener('message', onMessage);
-
-    // Carregar SDK oficial da Meta para Embedded Signup
-    if (window.FB) {
-      setSdkReady(true);
-    } else {
-      window.fbAsyncInit = function () {
-        window.FB.init({
-          appId: config.appId,
-          autoLogAppEvents: true,
-          xfbml: true,
-          version: config.graphVersion
-        });
-        setSdkReady(true);
-      };
-
-      if (!document.getElementById('facebook-jssdk')) {
-        const script = document.createElement('script');
-        script.id = 'facebook-jssdk';
-        script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
-        script.async = true;
-        script.defer = true;
-        document.body.appendChild(script);
-      }
-    }
-
-    return () => window.removeEventListener('message', onMessage);
-  }, [config.appId, config.graphVersion]);
-
   async function loadMetaData() {
     try {
       setLoading(true);
@@ -142,31 +96,32 @@ export default function MetaCloudAdminPanel() {
     }
   }
 
-  function handleLaunchEmbeddedSignup() {
-    if (!window.FB) {
-      alert('SDK oficial da Meta ainda está carregando. Aguarde 2 segundos e tente novamente.');
-      return;
+  async function handleAdminPanelSignupSuccess(payload: MetaSignupPayload) {
+    setSignupFeedback(null);
+    const res = await fetch('/api/admin/meta-bots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'onboard',
+        targetType: 'giovanna',
+        code: payload.code || '',
+        accessToken: payload.accessToken || '',
+        wabaId: payload.wabaId || '',
+        phoneNumberId: payload.phoneNumberId || '',
+        coexistence: true
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.error || 'Falha ao salvar conexão na API Oficial da Meta.');
     }
-    window.FB.login(
-      (response: any) => {
-        if (response?.authResponse?.code) {
-          setSignupResult(prev => ({
-            ...prev,
-            code: response.authResponse.code
-          }));
-        }
-      },
-      {
-        config_id: config.configId,
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: 'whatsapp_business_app_onboarding',
-          sessionInfoVersion: '3'
-        }
-      }
-    );
+    const r = data.result || {};
+    setSignupFeedback({
+      ok: true,
+      text: `Giovanna conectada e salva na API Oficial da Meta! Número: ${r.display_phone || 'Verificado'} • Webhook: ${r.subscribed ? 'Assinado' : 'Verificar'}`,
+      wabaId: r.waba_id,
+      phoneNumberId: r.phone_number_id
+    });
   }
 
   async function handleSendOfficialMessage(e: React.FormEvent) {
@@ -293,36 +248,41 @@ export default function MetaCloudAdminPanel() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLaunchEmbeddedSignup}
-          disabled={!sdkReady}
+        <MetaEmbeddedSignupButton
+          label="Conectar WhatsApp Business (Meta Coexistence)"
+          loadingLabel="Salvando conexão Meta..."
+          prefill={{
+            businessName: 'Atendimento IA Clínicas',
+            email: 'atendimentoia35@gmail.com',
+            website: 'https://atendimentoiaclinicas.tech',
+            phone: '5581995462240'
+          }}
+          onSuccess={handleAdminPanelSignupSuccess}
+          onError={msg => setSignupFeedback({ ok: false, text: msg })}
           className="inline-flex items-center justify-center space-x-2 bg-[#1877F2] hover:bg-[#166fe5] disabled:opacity-50 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-lg shadow-blue-950/50 transition-all cursor-pointer shrink-0"
-        >
-          <Link2 className="w-4 h-4" />
-          <span>Conectar WhatsApp Business (Meta Coexistence)</span>
-        </button>
+        />
       </div>
 
-      {signupResult && (
-        <div className="bg-emerald-950/30 border border-emerald-800/50 rounded-xl p-4 text-xs text-emerald-300 space-y-1">
+      {signupFeedback && (
+        <div
+          className={`rounded-xl p-4 text-xs border space-y-1 ${
+            signupFeedback.ok
+              ? 'bg-emerald-950/30 border-emerald-800/50 text-emerald-300'
+              : 'bg-red-950/30 border-red-800/50 text-red-300'
+          }`}
+        >
           <div className="font-bold flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Retorno oficial do Cadastro Incorporado da Meta recebido!</span>
+            {signupFeedback.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            <span>{signupFeedback.text}</span>
           </div>
-          {signupResult.wabaId && (
+          {signupFeedback.wabaId && (
             <div>
-              WABA ID: <span className="font-mono text-white">{signupResult.wabaId}</span>
+              WABA ID: <span className="font-mono text-white">{signupFeedback.wabaId}</span>
             </div>
           )}
-          {signupResult.phoneNumberId && (
+          {signupFeedback.phoneNumberId && (
             <div>
-              Phone Number ID: <span className="font-mono text-white">{signupResult.phoneNumberId}</span>
-            </div>
-          )}
-          {signupResult.code && (
-            <div className="truncate">
-              OAuth Code: <span className="font-mono text-white">{signupResult.code.slice(0, 48)}...</span>
+              Phone Number ID: <span className="font-mono text-white">{signupFeedback.phoneNumberId}</span>
             </div>
           )}
         </div>
